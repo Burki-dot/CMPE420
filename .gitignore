@@ -1,0 +1,29 @@
+# Proteus VSM auto-backups and workspace state (keep .pdsprj & exported .hex!)
+*.pdsbak
+*.workspace
+Backup Of *
+Last Loaded *
+proteus/Debug/
+
+# Arduino IDE temporary build artifacts (unless explicitly tracked in proteus/)
+firmware/**/build/
+
+# Desktop C/C++ simulator binaries & object files
+*.exe
+*.o
+*.obj
+*.out
+
+# Python cache & virtual environments (for Student 4's AI Agent)
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+
+# OS & Editor metadata
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/

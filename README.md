@@ -1,0 +1,109 @@
+# CMPE 420 / CMSE 423 — Project 8: Secure Keypad Access Lock & Context-Aware Sentry
+
+ATmega328P (Proteus VSM) tabanlı, **üstel kaba kuvvet kilitlemeli (exponential lockout)**, **20 kayıtlık EEPROM denetim kayıtçılı (circular ring buffer)** ve **+10% Bonus: Tuş Ritmi Biyometrisi + Dinamik OTP (Hardware-in-the-Loop AI Agent)** destekli güvenli erişim kontrol sistemi.
+
+---
+
+## 1. Depo Klasör Yapısı ve Ekip Görev Dağılımı
+
+Çakışma (merge conflict) yaşamamak için her ekip üyesi kendi modül/klasöründe çalışır:
+
+```text
+cmpe420-project8-secure-lock/
+├── firmware/
+│   └── project8_secure_lock/      # Arduino IDE Projesi (ATmega328P Firmware)
+│       ├── project8_secure_lock.ino  [S2] Non-blocking zamanlayıcı süper döngü + WDT
+│       ├── config.h                  [Ortak] Pin haritası ve zamanlama sabitleri
+│       ├── interfaces.h              [Ortak] S2 <-> S3 <-> S4 fonksiyon sözleşmesi
+│       ├── fsm.h / fsm.cpp           [S2] 10 durumlu Timed Extended FSM motoru
+│       ├── security_hash.h / .cpp    [S2] 32-bit salted FNV-1a & sabit zamanlı kontrol
+│       └── drivers_mock.cpp          [S2/S3] Referans sürücüler (S3 drivers_hw.cpp ekleyecek)
+├── proteus/                       # [Student 1] Proteus VSM (.pdsprj) devre şeması
+├── ai_agent/                      # [Student 4] Host PC Python AI Sentry (COMPIM köprüsü)
+├── docs/                          # [Ortak] Formal FSM diyagramı, denklemler, rapor & LLM logbook
+└── tools/pc_fsm_tester/           # [S2] Proteus olmadan Windows konsolunda canlı FSM testi
+```
+
+| Rol | Sorumluluk | Çalışacağı Dosyalar |
+|---|---|---|
+| **Student 1 (Hardware Lead)** | Proteus VSM şeması, `COMPIM` + `VIRTUAL TERMINAL`, Osiloskop / Logic Analyzer / Voltmetre ve I2C hata anahtarı (fault switch) | `proteus/` |
+| **Student 2 (Algorithm & FSM Lead)** | Non-blocking süper döngü, 10 durumlu Timed Extended FSM, $\Delta t$ tuş ritmi ölçümü, salted PIN hash ve matematiksel modelleme | `firmware/.../fsm.*`, `security_hash.*`, `docs/fsm_and_math_model.md` |
+| **Student 3 (Interface Lead)** | 4x4 Keypad, 16x2 LCD, I2C `24C04` EEPROM (20 kayıtlık ring buffer + bus timeout), Röle/Buzzer ve UART JSON sürücüleri | `firmware/.../drivers_hw.cpp` (`config.h` içinde `USE_MOCK_DRIVERS 0` yapılarak aktif edilir) |
+| **Student 4 (QA, Safety & AI Lead)** | Python `sentry_agent.py` (biyometrik Z-skoru + OTP üretimi), Watchdog / Fault Injection testleri, LLM Logbook ve Teknik Rapor | `ai_agent/sentry_agent.py`, `docs/` |
+
+---
+
+## 2. Sabitlenmiş ATmega328P Pin Haritası (`config.h`)
+
+**Student 1** Proteus şemasını ve **Student 3** sürücü kodlarını aşağıdaki pin tablosuna göre kurmalıdır:
+
+| Bileşen | Sinyal | Arduino Uno Pini | ATmega328P Fiziksel Portu | Not |
+|---|---|---|---|---|
+| **UART (`COMPIM` + Terminal)** | RX / TX | `D0` / `D1` | `PD0 (RXD)` / `PD1 (TXD)` | `9600 baud, 8N1` |
+| **I2C EEPROM (`24C04`)** | SDA / SCL | `A4` / `A5` | `PC4 (SDA)` / `PC5 (SCL)` | `4.7k` pull-up + hata testi anahtarı |
+| **4x4 Keypad (`KEYPAD-PHONE`)** | Satırlar `R0..R3` | `D4, D5, D6, D7` | `PD4 .. PD7` | Tarama çıkışları (boşta Hi-Z) |
+| **4x4 Keypad (`KEYPAD-PHONE`)** | Sütunlar `C0..C3` | `D8, D9, D10, D11` | `PB0 .. PB3` | `INPUT_PULLUP` aktif |
+| **16x2 LCD (`LM016L`)** | `RS`, `EN` | `D2`, `D3` | `PD2`, `PD3` | `RW` toprağa (`GND`) bağlı |
+| **16x2 LCD (`LM016L`)** | `D4 .. D7` | `A0, A1, A2, A3` | `PC0 .. PC3` | 4-bit paralel mod |
+| **Kapı Kilit Rölesi** | Kontrol | `D12` | `PB4` | `HIGH` = Kapı Açık (Transistör + Ters Diyot) |
+| **Piezo Buzzer** | Kontrol | `D13` | `PB5` | `HIGH` = Aktif (Non-blocking darbe) |
+
+> **Önemli Proteus Ayarı:** `ATMEGA328P` bileşenine çift tıklayıp **Clock Frequency = `16MHz`** yapmayı unutmayın (varsayılan `1MHz` kalırsa `9600 baud` UART bozulur ve zamanlamalar 16 kat yavaşlar).
+
+---
+
+## 3. UART / COMPIM Haberleşme Protokolü (AVR ↔ Python AI Agent)
+
+Varsayılan fabrika PIN'i: **`1234`** (`4–6` hane desteklenir, `#` onaylar, `*` sıfırlar).
+
+### AVR'den Bilgisayara Giden Paketler (TX)
+1. **Yerel PIN Doğrulandığında (Biyometrik Onay İsteği):**
+   ```json
+   {"type":"AUTH_REQ","len":4,"fails":0,"tier":0,"dt":[185,210,192]}
+   ```
+   *(`dt`: ardışık tuş basımları arasındaki milisaniye cinsinden uçuş süreleri dizisi)*
+2. **Durum / Güvenlik Olay Bildirimi:**
+   ```json
+   {"type":"EVENT","evt":"LOCKOUT_SEC","val":30}
+   ```
+
+### Bilgisayardan (Python Ajanı veya Terminal) AVR'ye Gelen Komutlar (RX)
+Sistem **Fail-Closed (Yüksek Güvenlik)** modundadır: `AUTH_REQ` gönderildikten sonra **2.5 saniye** içinde yanıt gelmezse kapı **açılmaz**.
+- **Normal Ritim — Kapıyı Aç:**
+  ```json
+  {"cmd":"GRANT"}
+  ```
+- **Şüpheli Ritim — Dinamik 4 Haneli OTP İste:**
+  ```json
+  {"cmd":"OTP","code":"4829"}
+  ```
+- **Saldırı Tespiti — Zorunlu Kilitleme:**
+  ```json
+  {"cmd":"LOCKOUT","sec":60}
+  ```
+- **20 Kayıtlık EEPROM Denetim Geçmişini Dök (Herhangi bir anda gönderilebilir):**
+  ```text
+  DUMP
+  ```
+
+---
+
+## 4. Derleme ve Hızlı Test
+
+### A) Arduino IDE ile `.hex` Üretme (Proteus İçin)
+1. Arduino IDE ile `firmware/project8_secure_lock/project8_secure_lock.ino` dosyasını açın.
+2. **Tools → Board → Arduino Uno** seçin.
+3. **Sketch → Export Compiled Binary** tıklayın; oluşan `.hex` dosyasını Proteus'taki `ATMEGA328P`'ye gösterin.
+
+### B) Proteus Olmadan Windows Konsolunda Canlı FSM Testi (`g++`)
+```powershell
+g++ -std=c++14 -Wall -Wextra -Ifirmware/project8_secure_lock tools/pc_fsm_tester/pc_fsm_sim.cpp firmware/project8_secure_lock/fsm.cpp firmware/project8_secure_lock/security_hash.cpp -o tools/pc_fsm_tester/pc_fsm_sim.exe
+.\tools\pc_fsm_tester\pc_fsm_sim.exe
+```
+
+---
+
+## 5. Git Çalışma Kuralları
+1. **Proteus `.pdsprj` Dosyası:** İkili/XML yapıda olduğu için çakışmaları önlemek adına `.pdsprj` dosyasını **yalnızca Student 1** düzenleyip pushlamalıdır.
+2. **`delay()` Yasağı:** Rubrik gereği hiçbir sürücü veya fonksiyonda bloklayıcı `delay()` kullanılmamalıdır (`millis()` tabanlı durum makineleri kullanılmalıdır).
+3. **LLM Kayıtları:** Kod yazarken ChatGPT/Claude/Gemini'den aldığınız hatalı çıktıları ve yaptığınız düzeltmeleri ekran görüntüsüyle `docs/` altına not edin (raporda en az 2 örnek zorunlu).
