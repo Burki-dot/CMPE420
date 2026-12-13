@@ -9,17 +9,24 @@ static FsmContext g_fsm;
 static void transition_to(FsmState next_state, uint32_t now_ms);
 static void enter_denied(const char* l1, const char* l2, uint16_t beep_ms, uint32_t now_ms);
 static void start_tier_lockout(uint8_t tier, uint32_t override_sec, uint32_t now_ms);
+static void grant_access(AuditEventType evt, uint8_t detail, uint32_t now_ms);
+static void register_failure(AuditEventType evt, const char* notice,
+                             const char* deny_l1, uint32_t now_ms);
+static void leave_emergency(uint32_t now_ms);
+static void track_agent_link(uint32_t now_ms);
 static void scrub_sensitive_buffers(void);
 static void render_masked_input(const char* prefix, uint8_t count, uint8_t max_slots);
 static uint32_t uptime_seconds(uint32_t now_ms);
 
-// ---- Mathematical Exponential Back-off Law: T_lock(k) = 30 * 2^(k-1) -------
+// ---- Mathematical Exponential Back-off Law ---------------------------------
+//   T_lock(k) = min(30 * 2^(k-1), 900) seconds
 uint32_t fsm_compute_lockout_sec(uint8_t tier) {
     if (tier == 0U) {
         return BASE_LOCKOUT_SEC;
     }
     uint8_t clamped = (tier > MAX_LOCKOUT_TIER) ? MAX_LOCKOUT_TIER : tier;
-    return BASE_LOCKOUT_SEC * (1UL << (clamped - 1U));
+    uint32_t sec = BASE_LOCKOUT_SEC * (1UL << (clamped - 1U));
+    return (sec > MAX_LOCKOUT_SEC) ? MAX_LOCKOUT_SEC : sec;
 }
 
 const char* fsm_get_state_name(FsmState st) {
@@ -34,12 +41,17 @@ const char* fsm_get_state_name(FsmState st) {
         case FSM_DENIED:       return "DENIED";
         case FSM_LOCKOUT:      return "LOCKOUT";
         case FSM_SAFE_FAULT:   return "SAFE_FAULT";
+        case FSM_EMERGENCY:    return "EMERGENCY";
         default:               return "UNKNOWN";
     }
 }
 
 FsmState fsm_get_state(void) {
     return g_fsm.state;
+}
+
+uint8_t fsm_get_lockout_tier(void) {
+    return g_fsm.auth.lockout_tier;
 }
 
 static uint32_t uptime_seconds(uint32_t now_ms) {
@@ -80,8 +92,9 @@ static void transition_to(FsmState next_state, uint32_t now_ms) {
     g_fsm.state_enter_ms = now_ms;
     g_fsm.last_lcd_sec = 0xFFFFFFFFUL;
 
-    // Hard safety invariant: Relay may ONLY be energized in FSM_UNLOCKED
-    if (next_state != FSM_UNLOCKED) {
+    // Hard safety invariant I1: relay may ONLY be energized in UNLOCKED or
+    // EMERGENCY (fail-safe egress). Every other state forces it off.
+    if (next_state != FSM_UNLOCKED && next_state != FSM_EMERGENCY) {
         door_relay_set(false);
     }
 
@@ -120,6 +133,12 @@ static void transition_to(FsmState next_state, uint32_t now_ms) {
             uart_send_event_notice("HW_FAULT_I2C", 1);
             break;
 
+        case FSM_EMERGENCY:
+            scrub_sensitive_buffers();
+            door_relay_set(true);
+            lcd_set_lines("EMERGENCY EXIT", "Door Open");
+            break;
+
         default:
             break;
     }
@@ -134,12 +153,91 @@ static void enter_denied(const char* l1, const char* l2, uint16_t beep_ms, uint3
     transition_to(FSM_DENIED, now_ms);
 }
 
+// override_sec > 0 is a duration requested by the AI agent. The caller has
+// already applied max(formula, request); everything is capped at 900 s.
 static void start_tier_lockout(uint8_t tier, uint32_t override_sec, uint32_t now_ms) {
     uint32_t lock_sec = (override_sec > 0UL) ? override_sec : fsm_compute_lockout_sec(tier);
+    if (lock_sec > MAX_LOCKOUT_SEC) {
+        lock_sec = MAX_LOCKOUT_SEC;
+    }
     g_fsm.lockout_duration_ms = lock_sec * 1000UL;
     buzzer_beep(800U, now_ms);
     uart_send_event_notice("LOCKOUT_SEC", (int32_t)lock_sec);
     transition_to(FSM_LOCKOUT, now_ms);
+}
+
+// Correct credentials: clear the failure history and open the door for 5 s.
+static void grant_access(AuditEventType evt, uint8_t detail, uint32_t now_ms) {
+    g_fsm.auth.fail_count = 0U;
+    g_fsm.auth.lockout_tier = 0U;
+    g_fsm.auth.lockout_active = 0U;
+    if (!eeprom_save_auth(&g_fsm.auth)) {
+        transition_to(FSM_SAFE_FAULT, now_ms);
+        return;
+    }
+    eeprom_append_audit(evt, detail, uptime_seconds(now_ms));
+    buzzer_beep(120U, now_ms);
+    transition_to(FSM_UNLOCKED, now_ms);
+}
+
+// One failed attempt (wrong PIN, wrong OTP or expired OTP). The 3rd failure
+// in a row starts the next exponential lockout tier.
+static void register_failure(AuditEventType evt, const char* notice,
+                             const char* deny_l1, uint32_t now_ms) {
+    g_fsm.auth.fail_count++;
+
+    if (g_fsm.auth.fail_count >= MAX_FAILED_ATTEMPTS) {
+        g_fsm.auth.fail_count = 0U;
+        if (g_fsm.auth.lockout_tier < MAX_LOCKOUT_TIER) {
+            g_fsm.auth.lockout_tier++;
+        }
+        g_fsm.auth.lockout_active = 1U;
+
+        if (!eeprom_save_auth(&g_fsm.auth)) {
+            transition_to(FSM_SAFE_FAULT, now_ms);
+            return;
+        }
+        eeprom_append_audit(EVT_LOCKOUT_START, g_fsm.auth.lockout_tier, uptime_seconds(now_ms));
+        start_tier_lockout(g_fsm.auth.lockout_tier, 0UL, now_ms);
+        return;
+    }
+
+    if (!eeprom_save_auth(&g_fsm.auth)) {
+        transition_to(FSM_SAFE_FAULT, now_ms);
+        return;
+    }
+    eeprom_append_audit(evt, g_fsm.auth.fail_count, uptime_seconds(now_ms));
+    uart_send_event_notice(notice, (int32_t)g_fsm.auth.fail_count);
+
+    char msg2[17];
+    snprintf(msg2, sizeof(msg2), "Attempt %u of %u",
+             (unsigned)g_fsm.auth.fail_count, (unsigned)MAX_FAILED_ATTEMPTS);
+    enter_denied(deny_l1, msg2, 300U, now_ms);
+}
+
+// The exit button must never cancel a lockout: after the egress window the
+// FSM goes back to the lockout (or re-runs BOOT if the state is unknown).
+static void leave_emergency(uint32_t now_ms) {
+    if (!g_fsm.auth_loaded) {
+        transition_to(FSM_BOOT, now_ms);
+    } else if (g_fsm.auth.lockout_active != 0U) {
+        uint8_t active_tier = (g_fsm.auth.lockout_tier == 0U) ? 1U : g_fsm.auth.lockout_tier;
+        start_tier_lockout(active_tier, 0UL, now_ms);
+    } else {
+        transition_to(FSM_IDLE, now_ms);
+    }
+}
+
+// Logs every change of the agent link. When the agent is offline the lock
+// keeps running on the base PIN + lockout rules alone (graceful degradation).
+static void track_agent_link(uint32_t now_ms) {
+    bool online = uart_agent_online(now_ms);
+    if (online == g_fsm.agent_online) {
+        return;
+    }
+    g_fsm.agent_online = online;
+    eeprom_append_audit(online ? EVT_AGENT_ONLINE : EVT_AGENT_OFFLINE, 0U, uptime_seconds(now_ms));
+    uart_send_event_notice(online ? "AGENT_ONLINE" : "AGENT_OFFLINE", 0);
 }
 
 void fsm_init(uint32_t now_ms) {
@@ -151,12 +249,31 @@ void fsm_init(uint32_t now_ms) {
 
 // ---- Main Non-Blocking State Machine Step (Every 20 ms) --------------------
 void fsm_update_task(uint32_t now_ms) {
-    // Global Supervisory Safety Guard: immediate Fail-Closed transition on I2C fault
-    if (g_fsm.state != FSM_SAFE_FAULT && g_fsm.state != FSM_BOOT && !eeprom_is_healthy()) {
+    // Supervisory guard 1: exit button -> fail-safe egress from any state.
+    // (Not during BOOT: the persisted lockout state is not loaded yet; the
+    // request stays pending and is served on the next step.)
+    if (g_fsm.state != FSM_BOOT && safety_exit_requested()) {
+        if (g_fsm.state == FSM_EMERGENCY) {
+            g_fsm.state_enter_ms = now_ms; // Pressed again: extend the window
+        } else {
+            eeprom_append_audit(EVT_EMERGENCY_EXIT, (uint8_t)g_fsm.state, uptime_seconds(now_ms));
+            uart_send_event_notice("EMERGENCY_EXIT", 1);
+            buzzer_beep(200U, now_ms);
+            transition_to(FSM_EMERGENCY, now_ms);
+        }
+        return;
+    }
+
+    // Supervisory guard 2: immediate fail-safe transition on I2C/EEPROM fault
+    if (g_fsm.state != FSM_SAFE_FAULT && g_fsm.state != FSM_BOOT &&
+        g_fsm.state != FSM_EMERGENCY && !eeprom_is_healthy()) {
         buzzer_beep(600U, now_ms);
         transition_to(FSM_SAFE_FAULT, now_ms);
         return;
     }
+
+    // Bonus link supervision (never blocks the base rules)
+    track_agent_link(now_ms);
 
     switch (g_fsm.state) {
         // --------------------------------------------------------------------
@@ -166,6 +283,7 @@ void fsm_update_task(uint32_t now_ms) {
                 transition_to(FSM_SAFE_FAULT, now_ms);
                 return;
             }
+            g_fsm.auth_loaded = true;
 
             eeprom_append_audit(EVT_SYSTEM_BOOT, g_fsm.auth.lockout_tier, uptime_seconds(now_ms));
 
@@ -182,11 +300,12 @@ void fsm_update_task(uint32_t now_ms) {
 
         // --------------------------------------------------------------------
         case FSM_IDLE: {
-            char key = keypad_pop_key();
+            uint32_t press_ms = now_ms;
+            char key = keypad_pop_key_timed(&press_ms);
             if (key >= '0' && key <= '9') {
                 g_fsm.pin_buf[0] = key;
                 g_fsm.pin_len = 1U;
-                g_fsm.last_key_ms = now_ms;
+                g_fsm.last_key_ms = press_ms;
                 buzzer_beep(40U, now_ms);
                 transition_to(FSM_PIN_ENTRY, now_ms);
             }
@@ -201,7 +320,8 @@ void fsm_update_task(uint32_t now_ms) {
                 return;
             }
 
-            char key = keypad_pop_key();
+            uint32_t press_ms = now_ms;
+            char key = keypad_pop_key_timed(&press_ms);
             if (key == '\0') {
                 break;
             }
@@ -211,12 +331,14 @@ void fsm_update_task(uint32_t now_ms) {
                 transition_to(FSM_IDLE, now_ms);
             } else if (key >= '0' && key <= '9') {
                 if (g_fsm.pin_len < MAX_PIN_LEN) {
-                    uint32_t delta = now_ms - g_fsm.last_key_ms;
+                    // Cadence uses the driver's debounced press time, not the
+                    // 20 ms FSM tick, so dt has 5 ms resolution
+                    uint32_t delta = press_ms - g_fsm.last_key_ms;
                     if (delta > 65535UL) {
                         delta = 65535UL;
                     }
                     g_fsm.dt_ms[g_fsm.pin_len - 1U] = (uint16_t)delta;
-                    g_fsm.last_key_ms = now_ms;
+                    g_fsm.last_key_ms = press_ms;
                     g_fsm.pin_buf[g_fsm.pin_len++] = key;
                     g_fsm.pin_buf[g_fsm.pin_len] = '\0';
 
@@ -244,47 +366,24 @@ void fsm_update_task(uint32_t now_ms) {
             uint8_t entered_len = g_fsm.pin_len;
             g_fsm.last_valid_pin_len = entered_len;
 
-            // Compute salted 32-bit digest and immediately wipe plaintext PIN
-            uint32_t candidate_hash = security_hash_pin(
-                g_fsm.pin_buf, entered_len, SYSTEM_HASH_SALT
-            );
+            // Salted SHA-256 digest, then immediately wipe the plaintext PIN (I5)
+            uint8_t candidate_hash[PIN_HASH_LEN];
+            security_hash_pin(g_fsm.pin_buf, entered_len, SYSTEM_HASH_SALT, candidate_hash);
             security_zero_memory(g_fsm.pin_buf, sizeof(g_fsm.pin_buf));
             g_fsm.pin_len = 0U;
 
             bool matched = security_hash_equal(candidate_hash, g_fsm.auth.pin_hash);
+            security_zero_memory(candidate_hash, sizeof(candidate_hash));
 
             if (!matched) {
                 security_zero_memory(g_fsm.dt_ms, sizeof(g_fsm.dt_ms));
-                g_fsm.auth.fail_count++;
-
-                if (g_fsm.auth.fail_count >= MAX_FAILED_ATTEMPTS) {
-                    g_fsm.auth.fail_count = 0U;
-                    if (g_fsm.auth.lockout_tier < MAX_LOCKOUT_TIER) {
-                        g_fsm.auth.lockout_tier++;
-                    }
-                    g_fsm.auth.lockout_active = 1U;
-
-                    if (!eeprom_save_auth(&g_fsm.auth)) {
-                        transition_to(FSM_SAFE_FAULT, now_ms);
-                        return;
-                    }
-                    eeprom_append_audit(EVT_LOCKOUT_START, g_fsm.auth.lockout_tier, uptime_seconds(now_ms));
-                    start_tier_lockout(g_fsm.auth.lockout_tier, 0UL, now_ms);
-                } else {
-                    if (!eeprom_save_auth(&g_fsm.auth)) {
-                        transition_to(FSM_SAFE_FAULT, now_ms);
-                        return;
-                    }
-                    eeprom_append_audit(EVT_PIN_WRONG, g_fsm.auth.fail_count, uptime_seconds(now_ms));
-                    uart_send_event_notice("PIN_WRONG", (int32_t)g_fsm.auth.fail_count);
-
-                    char msg2[17];
-                    snprintf(msg2, sizeof(msg2), "Attempt %u of %u",
-                             (unsigned)g_fsm.auth.fail_count, (unsigned)MAX_FAILED_ATTEMPTS);
-                    enter_denied("ACCESS DENIED", msg2, 300U, now_ms);
-                }
+                register_failure(EVT_PIN_WRONG, "PIN_WRONG", "ACCESS DENIED", now_ms);
+            } else if (!g_fsm.agent_online) {
+                // Base project: the agent is optional. Offline -> PIN alone decides.
+                security_zero_memory(g_fsm.dt_ms, sizeof(g_fsm.dt_ms));
+                grant_access(EVT_ACCESS_GRANTED, entered_len, now_ms);
             } else {
-                // Local hash verified -> transmit keystroke biometrics to Host AI Sentry
+                // Bonus: send keystroke timing (never the digits) to the AI Sentry
                 uart_clear_pending_decision();
                 uart_send_auth_telemetry(
                     g_fsm.dt_ms,
@@ -300,20 +399,13 @@ void fsm_update_task(uint32_t now_ms) {
         }
 
         // --------------------------------------------------------------------
+        // The PIN is already verified here. The agent can only object
+        // (OTP or LOCKOUT); it can never open the door by itself (I6).
         case FSM_AGENT_WAIT: {
             AgentDecision decision;
             if (uart_pop_agent_decision(&decision)) {
-                if (decision.type == AGENT_CMD_GRANT) {
-                    g_fsm.auth.fail_count = 0U;
-                    g_fsm.auth.lockout_tier = 0U;
-                    g_fsm.auth.lockout_active = 0U;
-                    if (!eeprom_save_auth(&g_fsm.auth)) {
-                        transition_to(FSM_SAFE_FAULT, now_ms);
-                        return;
-                    }
-                    eeprom_append_audit(EVT_ACCESS_GRANTED, g_fsm.last_valid_pin_len, uptime_seconds(now_ms));
-                    buzzer_beep(120U, now_ms);
-                    transition_to(FSM_UNLOCKED, now_ms);
+                if (decision.type == AGENT_CMD_ALLOW) {
+                    grant_access(EVT_ACCESS_GRANTED, g_fsm.last_valid_pin_len, now_ms);
                     return;
                 }
 
@@ -335,18 +427,28 @@ void fsm_update_task(uint32_t now_ms) {
                         g_fsm.auth.lockout_tier++;
                     }
                     g_fsm.auth.lockout_active = 1U;
-                    eeprom_save_auth(&g_fsm.auth);
+                    if (!eeprom_save_auth(&g_fsm.auth)) {
+                        transition_to(FSM_SAFE_FAULT, now_ms);
+                        return;
+                    }
                     eeprom_append_audit(EVT_AGENT_FORCE_LOCK, g_fsm.auth.lockout_tier, uptime_seconds(now_ms));
-                    uint32_t sec = (decision.lockout_sec >= 10U) ? decision.lockout_sec : BASE_LOCKOUT_SEC;
+
+                    // Agent may only lengthen a lockout: max(formula, request)
+                    uint32_t sec = fsm_compute_lockout_sec(g_fsm.auth.lockout_tier);
+                    if ((uint32_t)decision.lockout_sec > sec) {
+                        sec = decision.lockout_sec;
+                    }
                     start_tier_lockout(g_fsm.auth.lockout_tier, sec, now_ms);
                     return;
                 }
             }
 
-            // High-Security Fail-Closed Invariant: Deny unlock if AI Agent does not respond
-            if ((now_ms - g_fsm.state_enter_ms) >= AGENT_WAIT_TIMEOUT_MS) {
-                eeprom_append_audit(EVT_AGENT_TIMEOUT_DENY, 0U, uptime_seconds(now_ms));
-                enter_denied("SENTRY OFFLINE", "Fail-Closed Lock", 450U, now_ms);
+            // Agent silent or dropped offline: it did not object, so the
+            // correct PIN alone grants access (base rules keep working).
+            if (!g_fsm.agent_online ||
+                (now_ms - g_fsm.state_enter_ms) >= AGENT_DECISION_TIMEOUT_MS) {
+                uart_send_event_notice("AGENT_SILENT", 0);
+                grant_access(EVT_ACCESS_GRANTED, g_fsm.last_valid_pin_len, now_ms);
             }
             break;
         }
@@ -355,9 +457,7 @@ void fsm_update_task(uint32_t now_ms) {
         case FSM_OTP_ENTRY: {
             if ((now_ms - g_fsm.state_enter_ms) >= OTP_INPUT_TIMEOUT_MS) {
                 scrub_sensitive_buffers();
-                eeprom_append_audit(EVT_OTP_FAILED, 0U, uptime_seconds(now_ms));
-                uart_send_event_notice("OTP_TIMEOUT", 1);
-                enter_denied("OTP EXPIRED!", "Access Denied", 400U, now_ms);
+                register_failure(EVT_OTP_FAILED, "OTP_TIMEOUT", "OTP EXPIRED!", now_ms);
                 return;
             }
 
@@ -392,29 +492,11 @@ void fsm_update_task(uint32_t now_ms) {
                     scrub_sensitive_buffers();
 
                     if (otp_ok) {
-                        g_fsm.auth.fail_count = 0U;
-                        g_fsm.auth.lockout_tier = 0U;
-                        g_fsm.auth.lockout_active = 0U;
-                        if (!eeprom_save_auth(&g_fsm.auth)) {
-                            transition_to(FSM_SAFE_FAULT, now_ms);
-                            return;
-                        }
-                        eeprom_append_audit(EVT_OTP_GRANTED, 1U, uptime_seconds(now_ms));
                         uart_send_event_notice("OTP_GRANTED", 1);
-                        buzzer_beep(120U, now_ms);
-                        transition_to(FSM_UNLOCKED, now_ms);
+                        grant_access(EVT_OTP_GRANTED, 1U, now_ms);
                     } else {
-                        if (g_fsm.auth.lockout_tier < MAX_LOCKOUT_TIER) {
-                            g_fsm.auth.lockout_tier++;
-                        }
-                        g_fsm.auth.lockout_active = 1U;
-                        if (!eeprom_save_auth(&g_fsm.auth)) {
-                            transition_to(FSM_SAFE_FAULT, now_ms);
-                            return;
-                        }
-                        eeprom_append_audit(EVT_OTP_FAILED, g_fsm.auth.lockout_tier, uptime_seconds(now_ms));
-                        uart_send_event_notice("OTP_FAILED", (int32_t)g_fsm.auth.lockout_tier);
-                        start_tier_lockout(g_fsm.auth.lockout_tier, 0UL, now_ms);
+                        // A wrong OTP counts as one failed attempt (3 -> lockout)
+                        register_failure(EVT_OTP_FAILED, "OTP_FAILED", "WRONG OTP", now_ms);
                     }
                 }
             }
@@ -451,7 +533,7 @@ void fsm_update_task(uint32_t now_ms) {
 
         // --------------------------------------------------------------------
         case FSM_LOCKOUT: {
-            // Discard any brute-force keypresses while locked out
+            // Discard any brute-force keypresses while locked out (I3)
             while (keypad_pop_key() != '\0') {}
 
             uint32_t elapsed = now_ms - g_fsm.state_enter_ms;
@@ -486,7 +568,7 @@ void fsm_update_task(uint32_t now_ms) {
             door_relay_set(false);
             while (keypad_pop_key() != '\0') {}
 
-            // Periodic 1s recovery probe & 2s warning chirp
+            // Periodic 1s recovery probe & warning chirp
             if ((now_ms - g_fsm.last_aux_tick_ms) >= 1000UL) {
                 g_fsm.last_aux_tick_ms = now_ms;
                 buzzer_beep(70U, now_ms);
@@ -496,6 +578,31 @@ void fsm_update_task(uint32_t now_ms) {
                     uart_send_event_notice("HW_RECOVERED", 1);
                     transition_to(FSM_BOOT, now_ms);
                 }
+            }
+            break;
+        }
+
+        // --------------------------------------------------------------------
+        case FSM_EMERGENCY: {
+            while (keypad_pop_key() != '\0') {}
+            // Re-arm the relay driver's hard auto-off timer every tick: egress
+            // stays open for the whole window, while UNLOCKED (set once) is
+            // still cut off by the driver after 5 s even if the FSM hangs.
+            door_relay_set(true);
+
+            uint32_t elapsed = now_ms - g_fsm.state_enter_ms;
+            if (elapsed >= EMERGENCY_HOLD_MS) {
+                buzzer_beep(60U, now_ms);
+                leave_emergency(now_ms);
+                return;
+            }
+
+            uint32_t rem_sec = (EMERGENCY_HOLD_MS - elapsed + 999UL) / 1000UL;
+            if (rem_sec != g_fsm.last_lcd_sec) {
+                g_fsm.last_lcd_sec = rem_sec;
+                char line2[17];
+                snprintf(line2, sizeof(line2), "Door Open: %lus", (unsigned long)rem_sec);
+                lcd_set_lines("EMERGENCY EXIT", line2);
             }
             break;
         }

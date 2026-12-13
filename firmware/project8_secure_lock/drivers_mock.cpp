@@ -19,13 +19,13 @@
 //   setting USE_MOCK_DRIVERS to 0 and providing drivers_hw.cpp.
 // ============================================================================
 
-// ---- EEPROM Memory Map (Total: 16 + 20*8 = 176 bytes) ----------------------
+// ---- EEPROM Memory Map (Total: 32 + 20*8 = 192 bytes) ----------------------
 #define EEP_MAGIC_ADDR        0x0000
-#define EEP_MAGIC_VALUE       0xA8U
-#define EEP_AUTH_ADDR         0x0002  // sizeof(AuthStorage) = 7 bytes
-#define EEP_RING_HEAD_ADDR    0x000C  // uint8_t (0..19)
-#define EEP_RING_COUNT_ADDR   0x000D  // uint8_t (0..20)
-#define EEP_RING_BASE_ADDR    0x0010  // 20 * 8-byte AuditRecord
+#define EEP_MAGIC_VALUE       0xA9U   // Bumped: layout changed for SHA-256 hash
+#define EEP_AUTH_ADDR         0x0002  // sizeof(AuthStorage) = 19 bytes (..0x14)
+#define EEP_RING_HEAD_ADDR    0x0018  // uint8_t (0..19)
+#define EEP_RING_COUNT_ADDR   0x0019  // uint8_t (0..20)
+#define EEP_RING_BASE_ADDR    0x0020  // 20 * 8-byte AuditRecord
 
 // ---- LCD Instance (LM016L 4-bit parallel) ----------------------------------
 static LiquidCrystal g_lcd(
@@ -37,20 +37,21 @@ static char g_lcd_l2[17] = "";
 static bool g_lcd_dirty  = true;
 
 // ---- Keypad Debounce State Machine -----------------------------------------
-static const uint8_t KP_ROWS[4] = {PIN_KP_ROW0, PIN_KP_ROW1, PIN_KP_ROW2, PIN_KP_ROW3};
-static const uint8_t KP_COLS[4] = {PIN_KP_COL0, PIN_KP_COL1, PIN_KP_COL2, PIN_KP_COL3};
-// Standard Proteus KEYPAD-PHONE 4x3 / 4x4 layout
-static const char KP_MAP[4][4] = {
-    {'1', '2', '3', 'A'},
-    {'4', '5', '6', 'B'},
-    {'7', '8', '9', 'C'},
-    {'*', '0', '#', 'D'}
+static const uint8_t KP_ROWS[KEYPAD_ROWS] = {PIN_KP_ROW0, PIN_KP_ROW1, PIN_KP_ROW2, PIN_KP_ROW3};
+static const uint8_t KP_COLS[KEYPAD_COLS] = {PIN_KP_COL0, PIN_KP_COL1, PIN_KP_COL2};
+// Standard Proteus KEYPAD-PHONE 4x3 layout
+static const char KP_MAP[KEYPAD_ROWS][KEYPAD_COLS] = {
+    {'1', '2', '3'},
+    {'4', '5', '6'},
+    {'7', '8', '9'},
+    {'*', '0', '#'}
 };
 
 static char     g_kp_stable_key   = '\0';
 static char     g_kp_raw_last     = '\0';
 static uint8_t  g_kp_debounce_cnt = 0U;   // 4 * 5ms = 20ms debounce
 static char     g_key_fifo[8];
+static uint32_t g_key_time[8];
 static uint8_t  g_key_head        = 0U;
 static uint8_t  g_key_tail        = 0U;
 
@@ -70,11 +71,14 @@ static bool          g_dump_active     = false;
 static uint8_t       g_dump_remaining  = 0U;
 static uint8_t       g_dump_cursor     = 0U;
 static uint8_t       g_dump_printed    = 0U;
+static bool          g_agent_seen      = false;
+static uint32_t      g_agent_last_rx_ms = 0UL;
 
 static void push_key_fifo(char k) {
     uint8_t next = (uint8_t)((g_key_head + 1U) % sizeof(g_key_fifo));
     if (next != g_key_tail) {
         g_key_fifo[g_key_head] = k;
+        g_key_time[g_key_head] = millis();
         g_key_head = next;
     }
 }
@@ -91,8 +95,9 @@ static uint8_t compute_record_checksum(const AuditRecord* rec) {
 static void format_eeprom_if_needed(void) {
     if (EEPROM.read(EEP_MAGIC_ADDR) != EEP_MAGIC_VALUE) {
         AuthStorage init_auth;
-        init_auth.pin_hash = security_hash_pin(
-            DEFAULT_FACTORY_PIN, (uint8_t)strlen(DEFAULT_FACTORY_PIN), SYSTEM_HASH_SALT
+        security_hash_pin(
+            DEFAULT_FACTORY_PIN, (uint8_t)strlen(DEFAULT_FACTORY_PIN), SYSTEM_HASH_SALT,
+            init_auth.pin_hash
         );
         init_auth.fail_count     = 0U;
         init_auth.lockout_tier   = 0U;
@@ -114,10 +119,10 @@ void drivers_init(void) {
     pinMode(PIN_BUZZER, OUTPUT);
     digitalWrite(PIN_BUZZER, LOW);
 
-    for (uint8_t r = 0U; r < 4U; r++) {
+    for (uint8_t r = 0U; r < KEYPAD_ROWS; r++) {
         pinMode(KP_ROWS[r], INPUT);
     }
-    for (uint8_t c = 0U; c < 4U; c++) {
+    for (uint8_t c = 0U; c < KEYPAD_COLS; c++) {
         pinMode(KP_COLS[c], INPUT_PULLUP);
     }
 
@@ -131,11 +136,11 @@ void drivers_init(void) {
 // ---- Keypad Scanning (Zero delayMicroseconds; pure digital multiplexing) ---
 static char scan_matrix_once(void) {
     char detected = '\0';
-    for (uint8_t r = 0U; r < 4U; r++) {
+    for (uint8_t r = 0U; r < KEYPAD_ROWS; r++) {
         pinMode(KP_ROWS[r], OUTPUT);
         digitalWrite(KP_ROWS[r], LOW);
 
-        for (uint8_t c = 0U; c < 4U; c++) {
+        for (uint8_t c = 0U; c < KEYPAD_COLS; c++) {
             if (digitalRead(KP_COLS[c]) == LOW) {
                 detected = KP_MAP[r][c];
                 break;
@@ -171,10 +176,17 @@ void keypad_scan_task(uint32_t now_ms) {
 }
 
 char keypad_pop_key(void) {
+    return keypad_pop_key_timed(NULL);
+}
+
+char keypad_pop_key_timed(uint32_t* press_ms) {
     if (g_key_head == g_key_tail) {
         return '\0';
     }
     char k = g_key_fifo[g_key_tail];
+    if (press_ms != NULL) {
+        *press_ms = g_key_time[g_key_tail];
+    }
     g_key_tail = (uint8_t)((g_key_tail + 1U) % sizeof(g_key_fifo));
     return k;
 }
@@ -305,10 +317,12 @@ static const char* audit_event_label(uint8_t code) {
         case EVT_OTP_CHALLENGE:      return "OTP_REQ";
         case EVT_OTP_GRANTED:        return "OTP_OK";
         case EVT_OTP_FAILED:         return "OTP_FAIL";
-        case EVT_AGENT_TIMEOUT_DENY: return "AI_TMOUT";
+        case EVT_AGENT_OFFLINE:      return "AI_OFFLINE";
         case EVT_AGENT_FORCE_LOCK:   return "AI_LOCK";
         case EVT_HW_FAULT_I2C:       return "HW_FAULT";
         case EVT_HW_RECOVERED:       return "HW_RECOV";
+        case EVT_EMERGENCY_EXIT:     return "EMERG_EXIT";
+        case EVT_AGENT_ONLINE:       return "AI_ONLINE";
         default:                     return "UNKNOWN";
     }
 }
@@ -371,14 +385,25 @@ static void step_nonblocking_dump(void) {
     g_dump_remaining--;
 }
 
-static void handle_rx_command(const char* line) {
+static void handle_rx_command(const char* line, uint32_t now_ms) {
     if (strcmp(line, "DUMP") == 0 || strstr(line, "\"DUMP\"") != NULL) {
         start_nonblocking_dump();
         return;
     }
 
-    if (strstr(line, "\"GRANT\"") != NULL) {
-        g_pending_cmd.type = AGENT_CMD_GRANT;
+    // Any JSON command line proves the agent is alive
+    if (line[0] == '{' && strstr(line, "\"cmd\"") != NULL) {
+        g_agent_seen = true;
+        g_agent_last_rx_ms = now_ms;
+    }
+
+    // Heartbeat reply only: marks the agent online, never a decision
+    if (strstr(line, "\"ACK\"") != NULL) {
+        return;
+    }
+
+    if (strstr(line, "\"ALLOW\"") != NULL) {
+        g_pending_cmd.type = AGENT_CMD_ALLOW;
         return;
     }
 
@@ -422,8 +447,6 @@ static void handle_rx_command(const char* line) {
 }
 
 void uart_poll_task(uint32_t now_ms) {
-    (void)now_ms;
-
     // Process up to 16 incoming UART bytes per 10ms slice (non-blocking)
     uint8_t budget = 16U;
     while (Serial.available() > 0 && budget > 0U) {
@@ -448,7 +471,7 @@ void uart_poll_task(uint32_t now_ms) {
         if (c == '\r' || c == '\n') {
             if (g_rx_len > 0U) {
                 g_rx_line[g_rx_len] = '\0';
-                handle_rx_command(g_rx_line);
+                handle_rx_command(g_rx_line, now_ms);
                 g_rx_len = 0U;
             }
         } else if (g_rx_len < (sizeof(g_rx_line) - 1U)) {
@@ -487,6 +510,18 @@ void uart_send_event_notice(const char* event_name, int32_t value) {
     Serial.print(F("\",\"val\":"));
     Serial.print(value);
     Serial.println('}');
+}
+
+void uart_send_heartbeat(const char* state_name, uint8_t lockout_tier) {
+    Serial.print(F("{\"type\":\"HB\",\"st\":\""));
+    Serial.print(state_name);
+    Serial.print(F("\",\"tier\":"));
+    Serial.print(lockout_tier);
+    Serial.println('}');
+}
+
+bool uart_agent_online(uint32_t now_ms) {
+    return g_agent_seen && ((now_ms - g_agent_last_rx_ms) < AGENT_OFFLINE_TIMEOUT_MS);
 }
 
 bool uart_pop_agent_decision(AgentDecision* out_decision) {
