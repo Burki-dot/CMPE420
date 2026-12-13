@@ -24,12 +24,12 @@ cmpe420-project8-secure-lock/
 └── tools/pc_fsm_tester/           # [S2] Proteus olmadan Windows konsolunda canlı FSM testi
 ```
 
-| Rol | Sorumluluk | Çalışacağı Dosyalar |
-|---|---|---|
-| **Student 1 (Hardware Lead)** | Proteus VSM şeması, `COMPIM` + `VIRTUAL TERMINAL`, Osiloskop / Logic Analyzer / Voltmetre ve I2C hata anahtarı (fault switch) | `proteus/` |
-| **Student 2 (Algorithm & FSM Lead)** | Non-blocking süper döngü, 10 durumlu Timed Extended FSM, $\Delta t$ tuş ritmi ölçümü, salted PIN hash ve matematiksel modelleme | `firmware/.../fsm.*`, `security_hash.*`, `docs/fsm_and_math_model.md` |
-| **Student 3 (Interface Lead)** | 4x4 Keypad, 16x2 LCD, I2C `24C04` EEPROM (20 kayıtlık ring buffer + bus timeout), Röle/Buzzer ve UART JSON sürücüleri | `firmware/.../drivers_hw.cpp` (`config.h` içinde `USE_MOCK_DRIVERS 0` yapılarak aktif edilir) |
-| **Student 4 (QA, Safety & AI Lead)** | Python `sentry_agent.py` (biyometrik Z-skoru + OTP üretimi), Watchdog / Fault Injection testleri, LLM Logbook ve Teknik Rapor | `ai_agent/sentry_agent.py`, `docs/` |
+| Rol | İsim | Sorumluluk | Bonus (+10) Payı | Çalışacağı Dosyalar |
+|---|---|---|---|---|
+| **Student 1 (Hardware Lead)** | **Ilay** | Proteus VSM şeması, röle sürücü + flyback diyot, I2C hattı, `VIRTUAL TERMINAL`, Osiloskop / Logic Analyzer / Voltmetre / I2C Debugger, hata enjeksiyon anahtarları (fault switch), ekran görüntüleri | `COMPIM` + sanal COM portu (com0com) bağlantısı | `proteus/` |
+| **Student 2 (Algorithm & FSM Lead)** | **Burak** | Durum diyagramı, non-blocking süper döngü, 10 durumlu Timed Extended FSM, $\Delta t$ tuş ritmi ölçümü, salted PIN hash + üstel kilitleme, matematiksel modelleme | Risk skorlama + adaptasyon modeli (`sentry_model.py`, Ata ile) | `firmware/.../fsm.*`, `security_hash.*`, `project8_secure_lock.ino`, `docs/fsm_and_math_model.md` |
+| **Student 3 (Interface Lead)** | **Ada** | 4x4 Keypad, 16x2 LCD ekranları, I2C `24C04` EEPROM (20 kayıtlık ring buffer + bus timeout), Röle/Buzzer, UART `DUMP` komutu ve JSON sürücüleri | Bağlantının firmware tarafı (AUTH/olay JSON çıkışı, ajan komutlarının ayrıştırılması), OTP giriş ekranı | `firmware/.../drivers_hw.cpp` (`config.h` içinde `USE_MOCK_DRIVERS 0` yapılarak aktif edilir) |
+| **Student 4 (QA, Safety & AI Lead)** | **Ata** | Tehdit modeli, güvenlik değişmezleri, Watchdog, Fault Injection testleri, LLM Logbook ve Teknik Rapor | Ana Python ajanı `sentry_agent.py` (biyometrik skor + OTP üretimi, CSV log, çevrimdışı durum) | `ai_agent/sentry_agent.py`, `docs/` |
 
 ---
 
