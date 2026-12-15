@@ -1,5 +1,15 @@
 # CHANGES
 
+## 2026-12-15: Biometric risk/EMA model (`sentry_model.py`) & full report math (Burak, Student 2)
+
+**Author:** Burak (Student 2: Core Algorithm & FSM Engineer)
+
+- **`ai_agent/sentry_model.py`:** Implemented the roadmap's biometric cadence anomaly scorer ($s$), contextual risk equation ($R = w_1 s + w_2 \cdot \text{fails} + w_3 \cdot \text{off\_hours}$), sub-45 ms bot detection, 4-digit CSPRNG OTP generation (`secrets`), and post-grant EMA profile adaptation ($\alpha = 0.1$). Enforces `< 64` byte UART command lines (`ACK`, `ALLOW`, `OTP`, `LOCKOUT`) matching Ada's `drivers_hw.cpp`. All **7 self-tests pass** (`python ai_agent/sentry_model.py --selftest`).
+- **`ai_agent/README.md`:** Updated stale `Fail-Closed / GRANT` notes to match the current `HB -> ACK`, `ALLOW / OTP / LOCKOUT` (`1.5 s` window) firmware protocol, with a ready-to-use integration snippet for **Ata** (`sentry_agent.py`).
+- **`docs/fsm_and_math_model.md`:** Added the full 11-state transition table and all 6 report math models (900 s capped exponential back-off, 4.17 h vs 17.5 d brute-force proof, RL relay coil differential equation, 274-year 24C04 wear-leveling endurance, SHA-256 constant-time check, EMA adaptation, and `millis()` 49.7-day wrap-around proof).
+
+---
+
 ## 2026-12-13: Real hardware drivers, `drivers_hw.cpp` (Ada, Student 3)
 
 **Author:** Ada (Student 3: Peripherals & Interface)
