@@ -21,6 +21,9 @@ __pycache__/
 venv/
 .env
 
+# Personal notes (Ada), not shared with the team
+ada/
+
 # OS & Editor metadata
 .DS_Store
 Thumbs.db
