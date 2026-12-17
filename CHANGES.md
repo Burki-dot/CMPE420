@@ -324,3 +324,25 @@ I checked Burak's (Student 2) code against the original assignment (Project 8) a
 - **Watchdog is 2 s, the spec says 1 s.** This is Ata's code. I left it as is.
 - **OTP travels in plain text over UART.** This is allowed by the assignment. If asked in the defense, call it a simulation shortcut.
 - ~~**Ada:** write `drivers_hw.cpp` (real 24C04, ring buffer) against the updated `interfaces.h`.~~ Done, see the section above.
+
+
+---
+
+## 2026-12-17 22:56: Host AI agent, serial line buffering, 1 s WDT/safety module, QA docs & adaptation plots (Ata, Student 4)
+
+**Author:** Ata (Student 4: QA, Safety & AI Agent)
+
+### What changed
+- **`ai_agent/sentry_agent.py` & `ai_agent/requirements.txt`:**
+  - Implemented the host PC serial bridge (`pyserial>=3.5`, default `CNCB0`, configurable `--port`/`--baud`) connecting Proteus `COMPIM` to `SentryBiometricModel` (`sentry_model.py`).
+  - Answers `{"type":"HB",...}` heartbeats with `{"cmd":"ACK"}\n`, evaluates `AUTH_REQ` packets (`ALLOW` / `OTP` / `LOCKOUT`), prints a 4-digit `[PHONE SMS / 2FA OTP CHALLENGE]` box on `OTP`, feeds `EVENT`/`LOG` packets back via `notify_firmware_event()`, forwards console commands (`DUMP`, `STATUS`, `HANG`), saves cadence profiles (`sentry_profile.json`), and logs decisions to `agent_log.csv`.
+  - Updated `reader_loop()` to accumulate incoming serial bytes until `\n` before parsing JSON (preventing `timeout=0.1` mid-line splits during slower Proteus simulation ticks) and added `stack_min_free` formatting to `STATUS` output.
+- **`ai_agent/plot_agent_log.py`, `ai_agent/agent_log.csv` & `docs/agent_adaptation_plot.png`:**
+  - Recorded a clean 13-attempt live Proteus session (`agent_log.csv`: 5 enrollment entries, EMA-adapted `ALLOW` entries, 3 `OTP` challenges, and 1 `LOCKOUT` spike) and added `plot_agent_log.py` to generate the 2-panel 300 DPI figure (`docs/agent_adaptation_plot.png`) for Report Section 6 and Slide 5.
+- **`firmware/project8_secure_lock/safety.h`, `safety.cpp` & `project8_secure_lock.ino`:**
+  - Moved the Student 4 Watchdog and `INT0` emergency exit ISR placeholders out of `project8_secure_lock.ino` into dedicated `safety.h` / `safety.cpp`.
+  - Changed watchdog timeout from `WDTO_2S` to `WDTO_1S`.
+  - Added `safety_boot_capture()` at the start of `setup()` to read `MCUSR` (`WDRF`) before clearing it and call `wdt_disable()` prior to `drivers_init()`, added `safety_was_wdt_reset()`, and emitted `{"type":"EVENT","evt":"WDT_RESET","val":1}` on boot when triggered by the watchdog.
+- **`docs/threat_model_and_safety.md` & `docs/llm_logbook.md`:**
+  - Documented the Threat Model (`TH-1`–`TH-7`), 7 Safety Invariants (`I1`–`I7`), and updated Fault-Injection Test Plan (`T1`–`T14`, removing `T9` and `A2`, aligning `T7` with `I2C_CUT` on `SCL` and `T11` with `HANG`/`WDTO_1S`).
+  - Added the initial LLM Engineering Logbook entries (`docs/llm_logbook.md`) covering real prompt → bug → fix cycles.

@@ -165,9 +165,14 @@ class SentryAgentSession:
             return
 
         if ptype == "STATUS":
+            stack_info = (
+                f" stack_min_free={pkt.get('stack_min_free')}B"
+                if "stack_min_free" in pkt
+                else ""
+            )
             print(
                 f"[AVR STATUS] state={pkt.get('st')} tier={pkt.get('tier')} "
-                f"agent={pkt.get('agent')} eeprom={pkt.get('eeprom')}"
+                f"agent={pkt.get('agent')} eeprom={pkt.get('eeprom')}{stack_info}"
             )
             return
 
@@ -178,7 +183,8 @@ class SentryAgentSession:
         print(f"[AVR JSON] {pkt}")
 
     def reader_loop(self) -> None:
-        """Continuously read lines from the serial port until stopped."""
+        """Continuously read complete '\\n'-terminated lines without splitting on timeout."""
+        rx_buf = bytearray()
         while not self._stop_event.is_set():
             try:
                 raw = self.ser.readline()
@@ -188,11 +194,17 @@ class SentryAgentSession:
                 break
             if not raw:
                 continue
-            try:
-                text = raw.decode("ascii", errors="replace")
-            except AttributeError:
-                text = str(raw)
-            self.handle_avr_line(text)
+            if isinstance(raw, str):
+                raw = raw.encode("ascii", errors="replace")
+            rx_buf.extend(raw)
+            if len(rx_buf) > 2048 and b"\n" not in rx_buf:
+                rx_buf.clear()
+                continue
+            while b"\n" in rx_buf:
+                line_bytes, _, rest = rx_buf.partition(b"\n")
+                rx_buf = bytearray(rest)
+                text = line_bytes.decode("ascii", errors="replace")
+                self.handle_avr_line(text)
 
     def stop(self) -> None:
         self._stop_event.set()
@@ -304,8 +316,14 @@ def run_agent(
 
 # ---- Self-Test (runs without Proteus or pyserial using an in-memory serial) -
 class _FakeSerial:
-    def __init__(self) -> None:
+    def __init__(self, rx_chunks: Optional[list[bytes]] = None) -> None:
         self.tx_lines: list[str] = []
+        self._rx_chunks: list[bytes] = list(rx_chunks or [])
+
+    def readline(self) -> bytes:
+        if not self._rx_chunks:
+            return b""
+        return self._rx_chunks.pop(0)
 
     def write(self, data: bytes) -> int:
         self.tx_lines.append(data.decode("ascii", errors="replace"))
@@ -361,15 +379,38 @@ def _run_selftest() -> int:
         assert lock_pkt["cmd"] == "LOCKOUT" and lock_pkt["sec"] >= 60
         print(f"  [PASS] Bot speed triggers LOCKOUT ({lock_pkt['sec']}s)")
 
-        # 5. CSV log check + non-JSON passthrough
+        # 5. CSV log check + non-JSON passthrough + STATUS stack_min_free
         session.handle_avr_line("--- AUDIT LOG DUMP (24C04) oldest first ---")
         session.handle_avr_line('{"type":"LOG","seq":1,"t":12,"evt":"GRANT","det":4,"mem":"EXT"}')
+        session.handle_avr_line(
+            '{"type":"STATUS","st":"IDLE","tier":0,"agent":1,"eeprom":"24C04","stack_min_free":1050}'
+        )
         with csv_file.open("r", encoding="utf-8") as f:
             rows = list(csv.DictReader(f))
         assert len(rows) == 7
         print(f"  [PASS] agent_log.csv recorded {len(rows)} decision rows")
 
-    print("=== ALL 5 SENTRY AGENT CHECKS PASSED ===")
+        # 6. Split-line buffering across timeout chunks
+        split_ser = _FakeSerial(
+            [
+                b'{"type":"HB","st":"ID',
+                b'LE","tier":0}\r\n',
+            ]
+        )
+        split_session = SentryAgentSession(
+            ser=split_ser, model=SentryBiometricModel(), csv_path=csv_file, profile_path=prof_file
+        )
+        t = threading.Thread(target=split_session.reader_loop, daemon=True)
+        t.start()
+        deadline = time.time() + 1.0
+        while not split_ser.tx_lines and time.time() < deadline:
+            time.sleep(0.01)
+        split_session.stop()
+        t.join(timeout=1.0)
+        assert split_ser.tx_lines == ['{"cmd":"ACK"}\n']
+        print("  [PASS] Split serial chunks reassembled until newline before JSON parse")
+
+    print("=== ALL 6 SENTRY AGENT CHECKS PASSED ===")
     return 0
 
 
