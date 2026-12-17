@@ -99,6 +99,7 @@ int FakeWire::read() { return (s_rx_pos < s_rx_len) ? s_rx[s_rx_pos++] : -1; }
 bool safety_exit_requested(void) { return false; }
 void safety_exit_init(void) {}
 bool safety_was_wdt_reset(void) { return false; }
+void safety_wdt_arm_for_hang(void) {}
 
 // ============================================================================
 // Test helpers

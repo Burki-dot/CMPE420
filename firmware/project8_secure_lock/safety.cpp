@@ -21,7 +21,16 @@ void safety_boot_capture(void) {
     g_boot_mcusr = MCUSR;
     g_wdt_reset_at_boot = ((g_boot_mcusr & (1U << WDRF)) != 0U);
     MCUSR &= ~(1U << WDRF);
+#if PROTEUS_WDT_DEMO
+    // Demo hex: after a cold boot the watchdog is already off, so skip
+    // wdt_disable(); in Proteus any watchdog instruction can block the later
+    // HANG arm. After a watchdog reset it is still running (16 ms), so stop it.
+    if (g_wdt_reset_at_boot) {
+        wdt_disable();
+    }
+#else
     wdt_disable();
+#endif
     sei();
 }
 
@@ -52,13 +61,32 @@ void safety_wdt_init(void) {
         Serial.println(F("{\"type\":\"EVENT\",\"evt\":\"WDT_RESET\",\"val\":1}"));
     }
 
+#if PROTEUS_WDT_DEMO
+    // Proteus demo hex: leave the watchdog off. Any kick would switch it off
+    // for good in Proteus, so it is armed only by the HANG test (see config.h).
+#else
     cli();
     wdt_reset();
     MCUSR &= ~(1U << WDRF);
     wdt_enable(WDTO_1S); // 1 s supervisory watchdog per spec & Test T11
     sei();
+#endif
 }
 
 void safety_wdt_kick(void) {
+#if !PROTEUS_WDT_DEMO
     wdt_reset();
+#endif
+}
+
+void safety_wdt_arm_for_hang(void) {
+#if PROTEUS_WDT_DEMO
+    // First watchdog instruction since a cold boot, so Proteus honours it.
+    // Interrupts off so the two-write timed sequence cannot be split.
+    cli();
+    wdt_enable(WDTO_1S);
+    sei();
+#endif
+    // Real build: the watchdog is already armed and kicked by the loop, so
+    // nothing to do; the HANG loop simply stops kicking it.
 }
