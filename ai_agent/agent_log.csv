@@ -1,0 +1,14 @@
+timestamp,dt_ms,enrolled,cadence_s,recent_fails,off_hours,bot_flag,risk_R,decision,reason
+2026-12-17T22:48:04,816;941;746,0,0.0,1,1,0,1.5,ALLOW,Low risk R=1.50 (Enrollment 1/5)
+2026-12-17T22:48:15,848;1047;873,0,0.0,0,1,0,1.0,ALLOW,Low risk R=1.00 (Enrollment 2/5)
+2026-12-17T22:48:27,690;876;770,0,0.0,0,1,0,1.0,ALLOW,Low risk R=1.00 (Enrollment 3/5)
+2026-12-17T22:48:38,999;889;1147,0,0.0,0,1,0,1.0,ALLOW,Low risk R=1.00 (Enrollment 4/5)
+2026-12-17T22:48:51,889;976;989,0,0.0,0,1,0,1.0,ALLOW,Low risk R=1.00 (Enrollment 5/5)
+2026-12-17T22:49:21,685;701;815,1,1.841,0,1,0,2.841,OTP,"Suspicious cadence/context (s=1.84, fails=0, off_hours=1 -> R=2.84)"
+2026-12-17T22:50:15,789;725;770,1,1.306,0,1,0,2.306,OTP,"Suspicious cadence/context (s=1.31, fails=0, off_hours=1 -> R=2.31)"
+2026-12-17T22:51:07,1094;959;871,1,0.954,0,1,0,1.954,ALLOW,Low risk R=1.95 (EMA adapted (n=8))
+2026-12-17T22:51:20,1204;1260;1039,1,2.626,0,1,0,3.626,OTP,"Suspicious cadence/context (s=2.63, fails=0, off_hours=1 -> R=3.63)"
+2026-12-17T22:51:51,816;833;937,1,0.641,0,1,0,1.641,ALLOW,Low risk R=1.64 (EMA adapted (n=10))
+2026-12-17T22:52:06,801;871;672,1,0.97,0,1,0,1.97,ALLOW,Low risk R=1.97 (EMA adapted (n=11))
+2026-12-17T22:52:17,788;888;816,1,0.498,0,1,0,1.498,ALLOW,Low risk R=1.50 (EMA adapted (n=12))
+2026-12-17T22:52:49,826;886;2276,1,3.639,0,1,0,4.639,LOCKOUT,High risk R=4.64 >= 4.0
