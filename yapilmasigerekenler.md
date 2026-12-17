@@ -22,6 +22,8 @@ _Last updated: 16 Dec 2026_
    ~~**Fix the RAM bug. This is urgent.** RAM is at 87%, and the board crashes after any PIN check. Move fixed text into flash with `F("...")`, put the hash constants in `PROGMEM`, and shrink the log and serial buffers. Aim for about 70% RAM.~~
 2. ✅ Set `USE_MOCK_DRIVERS` to 0 in `config.h`.
 3. ✅ Rebuilt the hex and put it in `proteus/`. Still to do: tell Student 1 so they can retest.
+4. ✅ (Ada, 17 Dec) Added a stack measurement: `STATUS` now reports `stack_min_free`, the least free RAM since reset. **Ilay:** after F2 and F6, also run a wrong PIN, a lockout and `DUMP`, then type `STATUS` and take a screenshot. It proves the RAM fix holds.
+5. ✅ (Ada, 17 Dec) Added the `HANG` debug command (`DEBUG_HANG_CMD 1`, on in the demo hex) and the `WDT_RESET` audit event, for T11. **Ilay:** type `HANG`; about 1 s later the board resets; then type `DUMP` and take a screenshot of `WDT_RESET` in the log.
 
 ## Ata (agent and testing)
 1. Add `sentry_agent.py`, which the bonus needs. It talks to the board over the serial port at 9600 and can send DUMP and STATUS commands.

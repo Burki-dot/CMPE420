@@ -61,9 +61,10 @@ Bu doküman, [llm_usage_rules.md](file:///C:/Users/atamt/OneDrive/Masaüstü/Ran
   - Gerçek sürücüler: SRAM **1789 → 877 bayt (%87 → %42)** (Adım 1), sonra **877 → 755 bayt (%42 → %36)** (Adım 2). Flash %67, stack için **1293 bayt** boş. Mock: %28.
   - `--warnings all` ile hiç uyarı yok; `.data` bölümünde metin kalmadı.
   - `USE_MOCK_DRIVERS 0` ile yeni `.hex` derlenip `proteus/` klasörüne kondu.
+  - **Ölçüm eklendi (stack painting):** Açılışta boş RAM (şu an 1292 B) `0xC5` deseniyle dolduruluyor. `STATUS` komutu, hiç dokunulmamış bayt sayısını `stack_min_free` olarak bildiriyor; bu, resetten beri en az boş RAM miktarı (high-water mark). Tepe stack kullanımı = 1292 − `stack_min_free`. RAM maliyeti 0 B, flash +86 B.
   - **Henüz yapılmadı:** PC test araçları (`g++` yok) ve Proteus'ta tekrar test (İlay).
 - **Ders:** LLM masaüstü C gibi kod yazdı ve 2 KB SRAM sınırını hesaba katmadı. AVR'de her sabit metin `PROGMEM` / `F()` / `PSTR` ile flash'ta tutulmalı ve her derlemede RAM yüzdesi kontrol edilmeli.
-- **Ekran Görüntüsü (Eklenecek):** `[Arduino IDE derleme çıktısı: önce %87, Adım 1 sonrası %42, Adım 2 sonrası %36]` + `[Proteus: PIN kontrolünden sonra çökme yok]`
+- **Ekran Görüntüsü (Eklenecek):** `[Arduino IDE derleme çıktısı: önce %87, Adım 1 sonrası %42, Adım 2 sonrası %36]` + `[Proteus: PIN kontrolünden sonra çökme yok]` + `[Proteus: doğru/yanlış PIN, lockout, OTP ve DUMP sonrası STATUS → stack_min_free değeri]`
 
 ---
 

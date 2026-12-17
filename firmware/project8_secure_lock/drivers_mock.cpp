@@ -341,6 +341,7 @@ NO_SWITCH_TABLE static fstr_t audit_event_label(uint8_t code) {
         case EVT_HW_RECOVERED:       return FS("HW_RECOV");
         case EVT_EMERGENCY_EXIT:     return FS("EMERG_EXIT");
         case EVT_AGENT_ONLINE:       return FS("AI_ONLINE");
+        case EVT_WDT_RESET:          return FS("WDT_RESET");
         default:                     return FS("UNKNOWN");
     }
 }

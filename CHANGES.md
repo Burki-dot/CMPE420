@@ -1,5 +1,84 @@
 # CHANGES
 
+## 2026-12-17: `HANG` debug command and `WDT_RESET` audit event for test T11 (Ada, Student 3)
+
+**Author:** Ada (Student 3: Peripherals & Interface)
+
+T11 needs a way to freeze the MCU on purpose, then proof that the 1 s watchdog reset it. Ata's `safety.cpp` already read `MCUSR` at boot and sent a live `WDT_RESET` UART message, but the reset was not saved in the audit log, and the firmware had no `HANG` command.
+
+### What changed
+- **`interfaces.h`:**
+  - New event code `EVT_WDT_RESET = 0x0F`.
+  - `safety_was_wdt_reset()` is now declared in the Student 4 API section. It's Ata's function, unchanged, so the FSM can call it.
+- **`drivers_hw.cpp` (Ada):**
+  - New flag `DEBUG_HANG_CMD`, **1 in the demo hex**.
+  - With it on, the UART line `HANG` prints `{"type":"EVENT","evt":"HANG","val":1}`, then enters `for(;;)` without kicking the watchdog. The board resets after 1 s.
+  - `DUMP` now prints the label `WDT_RESET`.
+- **`fsm.cpp` (Burak), `BOOT` state:** after the `BOOT` record, if `safety_was_wdt_reset()` is true, it appends `EVT_WDT_RESET` to the audit log. A flag makes sure this happens only once per boot, even if `BOOT` runs again after a SAFE_FAULT recovery.
+- **`drivers_mock.cpp`:** `WDT_RESET` label added.
+- **PC testers:** `pc_fsm_sim.cpp` and `driver_test.cpp` got a `safety_was_wdt_reset()` stub that returns false. The fake `Serial` got an empty `flush()`.
+
+### Why `HANG` is on in the demo hex
+- **One hex:** the Proteus project we hand in has one hex, so with `HANG` off, T11 couldn't be shown. The flag keeps the roadmap's "debug build" idea: for a real product, set `DEBUG_HANG_CMD` to 0.
+- **Safe to leave on:**
+  - A reset never opens the door: the relay is off at boot.
+  - An active lockout survives the reset, because it's stored in EEPROM.
+  - The reset itself shows up as `WDT_RESET` in `DUMP`.
+- **`DEBUG_SERIAL_KEYS` stays 0.** That flag lets the UART type keypad keys, which would be a real backdoor.
+
+### T11 in Proteus
+1. Type `HANG` in the Virtual Terminal (or in Ata's agent console).
+2. About 1 s later, the board reboots. The UART shows the live `{"type":"EVENT","evt":"WDT_RESET","val":1}` from `safety.cpp`.
+3. Type `DUMP`. The log shows `BOOT`, then `WDT_RESET`.
+
+### Cost and check
+- **RAM:** 756 B (36%), +1 B for the once-per-boot flag.
+- **Flash:** 21866 B (67%).
+- Real and mock builds compile with no warnings. The strings `HANG` and `WDT_RESET` are in the new hex in `proteus/`.
+- **Not run yet in Proteus or the PC tests** (no `g++` here).
+
+---
+
+## 2026-12-17: Stack measurement in `STATUS` (Ada, Student 3)
+
+**Author:** Ada (Student 3: Peripherals & Interface)
+
+This follows the RAM fix below. The compiler only reports the RAM used by global variables (755 B, 36%). It can't tell how deep the stack really goes, so the board now measures that itself.
+
+### How it works ("stack painting")
+1. At boot, before `main()`, `stack_paint_init()` fills all free RAM (from the end of the globals up to the top of RAM, now 1292 B) with the pattern `0xC5`. It runs in the `.init3` startup section, uses only registers, and takes about 0.3 ms.
+2. As the program runs, the stack grows down into that area and overwrites the pattern.
+3. `STATUS` counts how many pattern bytes are still untouched from the bottom. That is the **smallest free RAM since reset** (the "high-water mark").
+
+Example reply (only the last field is new):
+```
+{"type":"STATUS","st":"IDLE","tier":0,"agent":0,"eeprom":"24C04","stack_min_free":1050}
+```
+Peak stack use = 1292 − `stack_min_free`. (It was 1293 before the `HANG` change, which added a 1-byte flag.)
+
+### Cost and effect
+- **RAM:** 0 B (still 755 B, 36%).
+- **Flash:** +86 B (21734 B, 67%).
+- **Timing:** nothing blocks. The count runs only when someone types `STATUS`, and takes under 1 ms.
+- **Files:** only `drivers_hw.cpp`, and only on AVR. The PC driver test still gets the old `STATUS` line.
+- **Ata:** no change needed. `sentry_agent.py` reads `STATUS` with `pkt.get(...)`, so it ignores the new field. The painting doesn't touch `MCUSR`, so the watchdog-reset check in `safety.cpp` still works.
+
+### Limits
+- It only measures paths that actually ran. Run the heavy cases before reading it.
+- It starts over after any reset (power, watchdog).
+- It assumes no `malloc`. Our firmware has none.
+
+### How to use it (Ilay, for the report)
+In Proteus, run a right PIN, a wrong PIN, a lockout, an OTP (with the agent) and `DUMP`. Then type `STATUS` in the Virtual Terminal and take a screenshot of `stack_min_free`.
+
+### Check
+- Builds with no warnings.
+- `avr-objdump` shows the fill loop placed between the stack setup and `__do_copy_data`, writing from `0x03F3` to `0x08FF` with registers only.
+- The new hex is in `proteus/`.
+- **Not run yet in Proteus.**
+
+---
+
 ## 2026-12-17: RAM fix (87% → 36%) and real-driver hex (Ada, Student 3)
 
 **Author:** Ada (Student 3: Peripherals & Interface)
