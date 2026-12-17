@@ -159,5 +159,7 @@ void safety_exit_init(void);
 bool safety_exit_requested(void);
 // true if this boot was caused by a watchdog reset (MCUSR.WDRF, read at boot)
 bool safety_was_wdt_reset(void);
+// Arms the 1 s watchdog for the HANG test (only does work if PROTEUS_WDT_DEMO)
+void safety_wdt_arm_for_hang(void);
 
 #endif // INTERFACES_H

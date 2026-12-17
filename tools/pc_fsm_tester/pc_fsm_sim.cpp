@@ -140,6 +140,7 @@ bool uart_agent_online(uint32_t) { return s_agent_on; }
 
 void safety_exit_init(void) {}
 bool safety_was_wdt_reset(void) { return false; }
+void safety_wdt_arm_for_hang(void) {}
 bool safety_exit_requested(void) {
     bool r = s_exit_req;
     s_exit_req = false;

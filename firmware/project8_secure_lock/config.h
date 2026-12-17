@@ -87,4 +87,17 @@
 // EEPROM Audit Ring Buffer Capacity
 #define AUDIT_LOG_CAPACITY        20U
 
+// ---- Proteus watchdog demo (test T11) ---------------------------------------
+// Proteus 8 has a known AVR bug: after wdt_enable(), ANY further watchdog
+// instruction (WDR / wdt_reset() / a second wdt_enable()) switches the
+// watchdog off for good. So in Proteus the 1 s watchdog dies on the loop's
+// first kick and the HANG test can never reset the board.
+// 1 = Proteus demo hex: the watchdog is NOT armed at boot and NOT kicked;
+//     the HANG debug command arms it once (1 s) and freezes, so the reset,
+//     MCUSR.WDRF and the WDT_RESET audit record can be shown in Proteus.
+// 0 = real ATmega328P: armed at boot, kicked every loop pass (supervises).
+#ifndef PROTEUS_WDT_DEMO
+#define PROTEUS_WDT_DEMO          1
+#endif
+
 #endif // CONFIG_H

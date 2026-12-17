@@ -915,6 +915,7 @@ static void handle_rx_line(const char* line, uint32_t now_ms) {
     if (STRCMP_FS(line, "HANG") == 0) {
         Serial.println(F("{\"type\":\"EVENT\",\"evt\":\"HANG\",\"val\":1}"));
         Serial.flush();                 // Let the notice leave before freezing
+        safety_wdt_arm_for_hang();      // Proteus demo hex: arm the 1 s WDT now
         for (;;) { }                    // No wdt_reset(): watchdog fires in 1 s
     }
 #endif

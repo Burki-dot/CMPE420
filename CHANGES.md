@@ -1,5 +1,27 @@
 # CHANGES
 
+## 2026-12-18: `PROTEUS_WDT_DEMO` flag, so T11 can be shown in Proteus (Ada, Student 3)
+
+**Author:** Ada (Student 3). **Files:** `config.h`, `safety.cpp` (Ata's), `interfaces.h`, `drivers_hw.cpp`, stubs in both PC testers.
+
+### Problem
+In Proteus, `HANG` froze the board (heartbeats stopped), but the 1 s watchdog never reset it. The firmware is correct for a real chip: the hex writes `WDTCSR` = `0x18`, then `0x0E` (WDE, 1 s).
+Cause: a known Proteus bug ([Proteus_WatchDogAtmega88p_test](https://github.com/AndreiCherniaev/Proteus_WatchDogAtmega88p_test), Proteus 8.13): after `wdt_enable()`, **any** further watchdog instruction (`WDR`, `wdt_reset()` or a second `wdt_enable()`) switches the watchdog off for good. Our loop kicks it every pass, so in Proteus it died on the first pass.
+
+What I tried first and dropped:
+1. Re-arming with `wdt_enable()` on every kick. With interrupts on, Proteus ran the Timer0/UART ISR inside the 4-cycle timed sequence ("Watchdog timer setup sequence timed out" at PC `0x0040`/`0x004C`), and the half-written `WDTCSR` left WDE on at 16 ms.
+2. The same with interrupts off: no more warnings, but still no reset, which matches the bug (a second `wdt_enable()` also kills it).
+
+### Fix: `PROTEUS_WDT_DEMO` in `config.h`, **1 in the demo hex**
+- **1 (Proteus):** the watchdog is not armed at boot and not kicked. `HANG` calls the new `safety_wdt_arm_for_hang()`, which arms it once (1 s, interrupts off) and freezes. Proteus then resets the board; `MCUSR.WDRF` is read at boot and `WDT_RESET` goes into the audit log. `wdt_disable()` at boot only runs after a watchdog reset (then it is needed, because the watchdog keeps running at 16 ms).
+- **0 (real ATmega328P):** Ata's original code: armed at boot, kicked every loop pass. A build with `-DPROTEUS_WDT_DEMO=0` is **byte-for-byte identical** to the Dec 17 hex.
+- **Trade-off, say it in the report:** in the demo hex the watchdog only demonstrates the reset; it doesn't supervise the normal loop. In Proteus it couldn't anyway, because of the bug.
+- **Defense line:** "Proteus 8 disables the AVR watchdog on its first kick, a known simulator bug. So in the simulation we arm it only for the hang test; on hardware it supervises the loop."
+- **Cost:** RAM 756 B (36%), flash 21864 B (67%), no warnings in project files. New hex in `proteus/`.
+
+**Ata:** please review, since `safety.cpp` is your module, and run T11 on your PC (see `yapilmasigerekenler.md`).
+
+---
 ## 2026-12-17: `HANG` debug command and `WDT_RESET` audit event for test T11 (Ada, Student 3)
 
 **Author:** Ada (Student 3: Peripherals & Interface)
