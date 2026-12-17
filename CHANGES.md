@@ -346,3 +346,15 @@ I checked Burak's (Student 2) code against the original assignment (Project 8) a
 - **`docs/threat_model_and_safety.md` & `docs/llm_logbook.md`:**
   - Documented the Threat Model (`TH-1`–`TH-7`), 7 Safety Invariants (`I1`–`I7`), and updated Fault-Injection Test Plan (`T1`–`T14`, removing `T9` and `A2`, aligning `T7` with `I2C_CUT` on `SCL` and `T11` with `HANG`/`WDTO_1S`).
   - Added the initial LLM Engineering Logbook entries (`docs/llm_logbook.md`) covering real prompt → bug → fix cycles.
+
+
+---
+
+## 2026-12-17 23:05: QA results, LLM Logbook Loop 4 & Student 4 report draft (Ata, Student 4)
+
+**Author:** Ata (Student 4: QA, Safety & AI Agent)
+
+### What changed
+- **`docs/threat_model_and_safety.md`:** Updated the `T1–T14` table (`T9` removed) with observed live Proteus results (`T1–T5, T7, T8, T10, T13, T14`), `driver_test.exe` (`T6, T12`), and the `STATUS` stack high-water mark (`stack_min_free = 927 B`); left `T11` marked pending teammate check.
+- **`docs/llm_logbook.md`:** Updated Loop 3 verification with the live Proteus `STATUS` stack measurement (`927 B` free / `365 B` peak stack) and added Loop 4 documenting the real Proteus slow-serial `readline()` mid-line JSON split bug and `rx_buf` fix in `sentry_agent.py`.
+- **`docs/report_student4_sections.md`:** Added ready-to-assemble report sections (Section 1: Intro & Threat Model, Section 6: Autonomous Sentry & 13-attempt live metrics, Section 7: Safety Invariants & Test Results, Section 8: LLM Logbook summary) for `report.pdf`.
