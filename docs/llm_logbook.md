@@ -62,14 +62,27 @@ Bu doküman, [llm_usage_rules.md](file:///C:/Users/atamt/OneDrive/Masaüstü/Ran
   - `--warnings all` ile hiç uyarı yok; `.data` bölümünde metin kalmadı.
   - `USE_MOCK_DRIVERS 0` ile yeni `.hex` derlenip `proteus/` klasörüne kondu.
   - **Ölçüm eklendi (stack painting):** Açılışta boş RAM (şu an 1292 B) `0xC5` deseniyle dolduruluyor. `STATUS` komutu, hiç dokunulmamış bayt sayısını `stack_min_free` olarak bildiriyor; bu, resetten beri en az boş RAM miktarı (high-water mark). Tepe stack kullanımı = 1292 − `stack_min_free`. RAM maliyeti 0 B, flash +86 B.
-  - **Henüz yapılmadı:** PC test araçları (`g++` yok) ve Proteus'ta tekrar test (İlay).
+  - **Doğrulama:** PC testleri (`pc_fsm_sim.exe` **30/30**, `driver_test.exe` **47/47**) geçti; Proteus üzerinde tüm ağır senaryolar sonrası `STATUS` komutu **`stack_min_free = 927 B`** (tepe stack = `365 B / 1292 B`) döndürdü ve hiçbir çökme yaşanmadı.
 - **Ders:** LLM masaüstü C gibi kod yazdı ve 2 KB SRAM sınırını hesaba katmadı. AVR'de her sabit metin `PROGMEM` / `F()` / `PSTR` ile flash'ta tutulmalı ve her derlemede RAM yüzdesi kontrol edilmeli.
-- **Ekran Görüntüsü (Eklenecek):** `[Arduino IDE derleme çıktısı: önce %87, Adım 1 sonrası %42, Adım 2 sonrası %36]` + `[Proteus: PIN kontrolünden sonra çökme yok]` + `[Proteus: doğru/yanlış PIN, lockout, OTP ve DUMP sonrası STATUS → stack_min_free değeri]`
+- **Ekran Görüntüsü:** `[Arduino IDE derleme çıktısı (Ada'dan)]` + `[Proteus: T1 PIN sonrası çökme yok (alındı)]` + `[Proteus: STATUS → stack_min_free=927B (alındı)]`
 
 ---
 
-## Döngü 4 — (Proteus Entegrasyon Testinden Eklenecek)
+## Döngü 4 — Proteus Seri Port Yavaşlamasında `readline()` Yarım JSON Satırı Bölünme Bug'ı (Ata, Student 4, 17 Aralık)
 
-- **Prompt:** *(İlay'ın yeni `.hex` + `sentry_agent.py` entegrasyonu sırasında karşılaşılan gerçek bir bug — örn. UART/COMPIM satır sonu, debounce veya I2C kurtarma)*
-- **Proteus'ta Görülen Bug + Ekran Görüntüsü:** `[Ekran görüntüsü]`
-- **Mimari Düzeltme:** `[Açıklama]`
+- **Kaynak:** [sentry_agent.py](file:///C:/Users/atamt/OneDrive/Masaüstü/Random/School/Study%20Antigravity/CMPE420/ai_agent/sentry_agent.py) (`reader_loop`)
+- **Başlangıç Prompt / İlk Kod:**
+  > *"Python `pyserial` ile `9600 baud` seri portu `timeout=0.1` ile açıp `ser.readline()` ile satır satır JSON oku."*
+- **Proteus'ta Görülen Bug:**
+  - İlk canlı Proteus bağlantısında AVR'den gelen tek bir log satırı ortadan ikiye bölündü:
+    ```text
+    [AVR RAW] {"type":"LOG","seq":34,"t":1,"evt":"AGENT_ONLINE","det":0,"mem":"EXT
+    [AVR] }
+    ```
+- **Sebep:** `pyserial`'da `ser.readline()`, `\n` karakteri henüz gelmemiş olsa bile `timeout=0.1` (100 ms) dolduğunda o ana kadar biriken yarım parçayı döndürür. Proteus simülasyonu gerçek zamandan yavaş aktığı için `9600 baud` JSON satırı `100 ms` içinde tamamlanamadı ve yarım kesildi. Bu durum `AUTH_REQ` paketinde yaşansaydı ajan JSON'ı parse edemeyecekti.
+- **Mimari Düzeltme:**
+  - `SentryAgentSession.reader_loop()` içinde `bytearray` tabanlı bir satır tamponu (`rx_buf`) eklendi; yalnızca `b"\n"` karakteri görüldüğünde tam satır ayrıştırılıp `handle_avr_line()` fonksiyonuna iletiliyor (ayrıca `\n` olmadan `2048` baytı aşan çöp veriye karşı taşma koruması eklendi).
+- **Sonuç / Doğrulama:**
+  - `sentry_agent.py --selftest` içine bölünmüş parça (`b'{"type":"HB","st":"ID'` + `b'LE","tier":0}\r\n'`) testi eklendi (**6/6 geçti**).
+  - Ardından Proteus'ta kesintisiz 13 girişlik canlı oturum (`agent_log.csv`) ve `T1–T14` (`T11` hariç) testlerinde hiçbir bölünmüş JSON satırı görülmedi.
+- **Ekran Görüntüsü:** `[İlk canlı Proteus testinde yarım bölünen seq=34 JSON çıktısı (alındı) + düzeltme sonrası temiz 13 girişlik oturum (alındı)]`
