@@ -1,5 +1,43 @@
 # CHANGES
 
+## 2026-12-18: Proteus evidence session, T11 passed, no project files changed (Ada, Student 3)
+
+**Author:** Ada (Student 3). **Files changed in git:** none by this session itself (the cleanup below and the README fix are separate entries). **Affects:** Ilay (Proteus project), Ata (T11 status, report), Burak (FYI on FSM behaviour).
+
+### What I did in `proteus/project8_secure_lock.pdsprj`, and how it is left
+- **Ran the simulation** with the hex in `proteus/` (the `PROTEUS_WDT_DEMO 1` build, "Read total of 21864 bytes").
+- **Temporarily added an I2C DEBUGGER** (Virtual Instruments mode): SDA wired to the SDA net at R1, SCL wired to the MCU side of `I2C_CUT`. Captured the writes, then **stopped the simulation and undid all three edits with Ctrl+Z** (debugger + 2 wires). The schematic is exactly as before.
+- **Never saved.** If Proteus asks to save the project, answer **No**. `git status` shows the `.pdsprj` unchanged.
+- **Opened and closed `I2C_CUT`** for the fault screen; it is **closed again**.
+- **Proteus autosaved** the temporary state to `proteus/Project Backups/project8_secure_lock [Autosaved].pdsprj` (on Ada's PC only). Added `Project Backups/` to `.gitignore` so it is never committed. If Proteus offers to restore an autosave, answer **No**.
+- **Moved the oscilloscope and logic analyser pop-up windows** to the right edge of the screen. This is only window position, not part of the schematic.
+
+### Results
+- **T11 passed in Proteus:** after `HANG`, the Simulation Log shows "[AVR WATCHDOG] Timer expired – processor will be reset" (5.67 s), then a new `BOOT`, and `DUMP` shows `seq=44 evt=WDT_RESET det=1` after `seq=43 BOOT`. No "setup sequence timed out" warnings.
+- **I2C debugger capture of one wrong PIN:** auth copy A is split at the 16-byte page boundary (12 B at `0x04`, then 8 B at `0x10`); after each write the chip NACKs (`S A0 N P`) until its write cycle ends (ACK polling); then one 8-byte audit record at `0xB8` (`00 3A | 00 00 0A | 03 | 01 | 07` = seq 58, t = 10 s, `PIN_WRONG`, detail 1, CRC-8). The `S A0 A P` lines every 0.5 s are the idle bus check.
+- **LCD screens captured:** ready, masked PIN, `ACCESS DENIED / Attempt 1 of 3`, `LOCKED [Tier 1]` countdown, `FAULT: I2C/MEM`, `CADENCE ALERT!` (agent OTP, R = 2.00), `ACCESS GRANTED`.
+- **Behaviour seen, FYI for Burak (FSM), no change made:**
+  - The 3rd wrong PIN goes straight to the lockout screen; there is no "Attempt 3 of 3" screen.
+  - Keys pressed while `ACCESS DENIED` is shown (1.8 s) are ignored.
+  - After an I2C fault during a lockout, the lockout comes back from EEPROM (I4 holds) but its countdown restarts at the full 30 s, because the elapsed time is not stored. This is safe (never shorter), just worth knowing for the defense.
+- **Simulation speed:** with all instruments open, Proteus ran at about 1/3 to 1/7 of real time, so a 30 s lockout took about 1.5–3 minutes. Plan the live demo around this.
+
+### Doc fixes in this entry
+- `proteus/README.md` (Ilay's): the line "I2C Debugger on SDA/SCL" was wrong; the saved schematic has none. Now says so, and how it was used temporarily. Also a note about the autosave folder.
+- `yapilmasigerekenler.md`: a notices section for Ilay, Ata and Burak, and the Dec 18 items ticked.
+- `.gitignore`: `Project Backups/`.
+
+### Where the evidence is
+Screenshots, the report section 5 draft and slide 4 are in Ada's private folder (`ada/`, git-ignored). Ada sends them to Ata (report + T11) and to whoever builds the deck (slide 4).
+
+## 2026-12-18: Light cleanup of `drivers_hw.cpp`, no behaviour change (Ada, Student 3)
+
+**Author:** Ada (Student 3). **File:** `drivers_hw.cpp` only.
+
+- Two comments said the cut switch is on SDA. `I2C_CUT` is on **SCL**; they now say "a cut bus".
+- Bare numbers got names (same values): `EXT_I2C_CLOCK_HZ` (100 kHz), `EXT_WIRE_TIMEOUT_US` (3000), `EXT_READ_CHUNK` (16), `EXT_BLOCK_SIZE` (0x100), `EXT_MAGIC_LEN` (3), `KEY_FIFO_SLOTS` (4), `LCD_COLS`/`LCD_ROWS` (16/2), `UART_RX_LINE_LEN` (64), `UART_RX_BUDGET` (32).
+- **Proof:** the rebuilt hex is byte-for-byte identical to `proteus/project8_secure_lock.hex` (21864 B flash, 756 B RAM). Nothing to retest; the hex in `proteus/` was not touched.
+
 ## 2026-12-18: `PROTEUS_WDT_DEMO` flag, so T11 can be shown in Proteus (Ada, Student 3)
 
 **Author:** Ada (Student 3). **Files:** `config.h`, `safety.cpp` (Ata's), `interfaces.h`, `drivers_hw.cpp`, stubs in both PC testers.

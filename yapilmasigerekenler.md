@@ -1,6 +1,12 @@
 # Yapılması Gerekenler (Team To-Do List) — Project 8
 
-_Last updated: 18 Dec 2026_
+_Last updated: 18 Dec 2026 (late, Ada)_
+
+## 📣 Notices from Ada (18 Dec): please read your line
+- **Ilay:** I ran the Proteus project on my PC for T11 and the screenshots. **Nothing in `project8_secure_lock.pdsprj` changed**: I added an I2C debugger only temporarily, undid it and never saved. If Proteus asks to save or to restore an autosave, answer **No**. `I2C_CUT` is closed. I also fixed one line in `proteus/README.md`: it said an I2C Debugger is on SDA/SCL, but the saved schematic has none. My I2C debugger capture can be your **F6** (EEPROM write) if you want it. Details in `CHANGES.md`.
+- **Ata:** **T11 passed on my PC** (watchdog reset at 5.67 s, `WDT_RESET` in `DUMP`). Your two docs still say "Bekliyor": `docs/threat_model_and_safety.md` and `docs/report_student4_sections.md`. I'm sending you `for_Ata_T11.md`, the T11 screenshots, my report section 5 and the I2C figure. Please still review the `safety.cpp` change (`PROTEUS_WDT_DEMO`).
+- **Burak:** FYI only, no change to your code. (1) `config.h` has the new `PROTEUS_WDT_DEMO` flag, and the PC testers got a one-line stub. (2) Seen in Proteus: the 3rd wrong PIN goes straight to the lockout screen; after an I2C fault during a lockout, the countdown restarts at the full 30 s (safe, never shorter). Good to know for your defense.
+- **Everyone:** `drivers_hw.cpp` got a cleanup (comments + named constants). The rebuilt hex is **byte-identical** to the one in `proteus/`, so nothing needs retesting.
 
 ## Student 1 (Hardware & Simulation)
 1. Review and merge [PR 2](https://github.com/Burki-dot/CMPE420/pull/2) for the Proteus project, hex and README, and [PR 1](https://github.com/burki-dot/cmpe420/pull/1) for the team task list.
@@ -21,17 +27,19 @@ _Last updated: 18 Dec 2026_
    - Details in `CHANGES.md`.
    ~~**Fix the RAM bug. This is urgent.** RAM is at 87%, and the board crashes after any PIN check. Move fixed text into flash with `F("...")`, put the hash constants in `PROGMEM`, and shrink the log and serial buffers. Aim for about 70% RAM.~~
 2. ✅ Set `USE_MOCK_DRIVERS` to 0 in `config.h`.
-3. ✅ Rebuilt the hex and put it in `proteus/`. Still to do: tell Student 1 so they can retest.
+3. ✅ Rebuilt the hex and put it in `proteus/`. ✅ (18 Dec) Latest hex is the `PROTEUS_WDT_DEMO` build; Ilay told via the notices above.
 4. ✅ (Ada, 17 Dec) Added a stack measurement: `STATUS` now reports `stack_min_free`, the least free RAM since reset. **Ilay:** after F2 and F6, also run a wrong PIN, a lockout and `DUMP`, then type `STATUS` and take a screenshot. It proves the RAM fix holds.
-5. ✅ (Ada, 17 Dec) Added the `HANG` debug command (`DEBUG_HANG_CMD 1`, on in the demo hex) and the `WDT_RESET` audit event, for T11. **Ilay:** type `HANG`; about 1 s later the board resets; then type `DUMP` and take a screenshot of `WDT_RESET` in the log.
+5. ✅ (Ada, 17 Dec) Added the `HANG` debug command (`DEBUG_HANG_CMD 1`, on in the demo hex) and the `WDT_RESET` audit event, for T11. ✅ (Ada, 18 Dec) **Done in Proteus by Ada** after the `PROTEUS_WDT_DEMO` fix: reset happens, `WDT_RESET` is in `DUMP`. Ilay doesn't need to do this one.
+6. ✅ (Ada, 18 Dec) Light cleanup of `drivers_hw.cpp`: fixed two "cut SDA" comments (it's SCL), named 10 bare numbers. Hex byte-identical, no retest.
+7. ✅ (Ada, 18 Dec) Evidence: 7 LCD screens, I2C debugger page-write capture, T11 screenshots. Report section 5 and slide 4 are ready (Ada sends them).
 
 ## Ata (agent and testing)
 1. Add `sentry_agent.py`, which the bonus needs. It talks to the board over the serial port at 9600 and can send DUMP and STATUS commands.
 2. Change the watchdog from 2 s to the 1 s the spec asks for, and log watchdog resets.
 3. Remove test T9 (the reed switch) from the test plan.
 4. Test the agent on your PC through the CNCB0 port.
-5. **New (18 Dec, from Ada): run T11 on your PC with the new hex.**
-   - Why: Proteus has a known bug that switches the AVR watchdog off on its first kick, so `HANG` never reset the board. The new hex has `PROTEUS_WDT_DEMO 1`: the watchdog is armed only by `HANG`. Details at the top of `CHANGES.md`. Please also review the `safety.cpp` change (your module).
+5. **New (18 Dec, from Ada): run T11 on your PC with the new hex.** _(Update: it already passed on Ada's PC. This step only checks it also works on yours; the doc updates are needed either way.)_
+   - Why: Proteus has a known bug that switches the AVR watchdog off on its first kick, so `HANG` never reset the board. The new hex has `PROTEUS_WDT_DEMO 1`: the watchdog is armed only by `HANG`. Details in the "`PROTEUS_WDT_DEMO` flag" entry of `CHANGES.md`. Please also review the `safety.cpp` change (your module).
    - **Before you start: save your own work** (commit it, or `git stash push -m "Ata work before T11"`) until `git status` is clean. The discard step below can't be undone.
    - Steps:
      1. Pull, open `proteus/project8_secure_lock.pdsprj`, press Play, then start the agent (`--port CNCB0`; if it can't open the port, use `--port \\.\CNCB0`).
