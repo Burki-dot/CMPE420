@@ -1,5 +1,54 @@
 # CHANGES
 
+## 2026-12-17: RAM fix (87% → 36%) and real-driver hex (Ada, Student 3)
+
+**Author:** Ada (Student 3: Peripherals & Interface)
+
+This fixes the urgent RAM bug from `yapilmasigerekenler.md`. The real-driver build used **1789 / 2048 bytes of RAM (87%)**, and the board crashed after any PIN check. The SHA-256 code needs stack space, and only 259 bytes were left.
+
+**Cause:** about 1 KB of fixed text (LCD lines, state and event names, JSON keywords, `snprintf` formats). On AVR, every `"..."` is copied from flash into SRAM at boot.
+
+**Fix:** all fixed text now stays in flash.
+
+| Build | RAM before | RAM after | Flash |
+|---|---|---|---|
+| Real drivers (`USE_MOCK_DRIVERS 0`) | 1789 B (87%) | **755 B (36%)** | 21648 B (67%) |
+| Mock drivers | — | 585 B (28%) | 16816 B (52%) |
+
+Step 1 (text into flash) gave 877 B (42%). Step 2 (the small cuts below) gave 755 B (36%).
+
+### What changed
+- **`interfaces.h`:** new `fstr_t` type and `FS("...")` macro. On AVR, `FS` puts text in flash (`PSTR`) and gives it a type the compiler can tell apart from RAM strings. Also new helper macros `SNPRINTF_FS`, `STRSTR_FS`, `STRCMP_FS`, `FS_COPY` and `FS_CHAR` (`snprintf_P`, `strstr_P`, ...). **On the PC testers they all fall back to plain `const char*` / `snprintf` / `strstr`, so the PC code works the same as before.**
+- **API (affects everyone who calls these):**
+  - `uart_send_event_notice(fstr_t name, int32_t value)`: call it like `uart_send_event_notice(FS("PIN_WRONG"), 1)`.
+  - `uart_send_heartbeat(fstr_t state_name, uint8_t tier)`.
+  - `fsm_get_state_name()` now returns `fstr_t`.
+  - `lcd_set_lines()` has two extra AVR versions that take flash text: `(fstr_t, fstr_t)` and `(fstr_t, const char*)`. The RAM version is unchanged.
+- **`fsm.cpp` (Burak):** all LCD texts, event names, state names and `snprintf` formats now use `FS(...)` / `SNPRINTF_FS(...)`. `enter_denied`, `register_failure` and `render_masked_input` take `fstr_t` for their fixed text. **The logic is unchanged.**
+- **`drivers_hw.cpp`, `drivers_mock.cpp`:** the audit event labels, driver event notices, and the `DUMP` / `STATUS` / agent JSON keyword checks now read from flash.
+- **Step 2, more cuts (−122 B):**
+  - **Denial text buffers removed from `FsmContext` (−34 B, Burak):** `deny_line1` / `deny_line2` were a second copy of what the LCD driver already buffers. `enter_denied()` now writes straight to the LCD after the transition. What the screen shows is unchanged.
+  - **No switch tables in RAM (−50 B):** GCC turned `fsm_get_state_name()` and `audit_event_label()` into pointer tables in SRAM (`CSWTCH`). A new `NO_SWITCH_TABLE` attribute in `interfaces.h` keeps them as plain compare code.
+  - **Keypad pin and key tables moved to flash (−19 B):** they now use `ROM_TABLE` / `ROM_BYTE()`.
+  - **Key FIFO shrunk from 8 to 4 slots (−20 B):** keys are debounced over 20 ms and the FSM pops them every 20 ms, so more than one key never waits.
+- **Not changed on purpose:**
+  - The 64-byte UART line buffer, because the agent protocol (Burak's and Ata's `< 64` byte limit) depends on it.
+  - The Serial (157 B) and Wire (~200 B) libraries. They are now the biggest RAM users, and replacing them this close to the deadline is too risky.
+- **`config.h`:** `USE_MOCK_DRIVERS` is now **`0`** (real drivers by default).
+- **`proteus/project8_secure_lock.hex`:** rebuilt with the real drivers (Arduino AVR core 1.8.8, board `arduino:avr:uno`).
+
+### Check
+- Both the real and mock builds compile with **no warnings**. `avr-objdump` shows no text left in `.data`.
+- **Not run yet:**
+  - The PC harnesses (`driver_test`, `pc_fsm_sim --selftest`), because there is no `g++` on my PC. Please run them if you have it.
+  - Proteus.
+
+### Notes for the team
+- **Ilay:** the new hex is in `proteus/`. Please retest, then take F2 (unlock pulse) and F6 (EEPROM write).
+- **Everyone:** for new fixed text in firmware, use `FS("...")` instead of a bare `"..."`, or RAM fills up again.
+
+---
+
 ## 2026-12-15: Biometric risk/EMA model (`sentry_model.py`) & full report math (Burak, Student 2)
 
 **Author:** Burak (Student 2: Core Algorithm & FSM Engineer)

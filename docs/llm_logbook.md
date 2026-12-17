@@ -33,12 +33,41 @@ Bu doküman, [llm_usage_rules.md](file:///C:/Users/atamt/OneDrive/Masaüstü/Ran
   2. **ATmega328P 2 KB SRAM baskısı (Proteus bulgusu, 16 Aralık):** `yapilmasigerekenler.md` kaydına göre derleme sonrası SRAM kullanımı **%87** seviyesine çıktı ve Proteus'ta PIN doğrulamasından sonra MCU çöktü.
 - **Mimari Düzeltme:**
   - Watchdog ve `INT0` kodu [safety.h](file:///C:/Users/atamt/OneDrive/Masaüstü/Random/School/Study%20Antigravity/CMPE420/firmware/project8_secure_lock/safety.h) / [safety.cpp](file:///C:/Users/atamt/OneDrive/Masaüstü/Random/School/Study%20Antigravity/CMPE420/firmware/project8_secure_lock/safety.cpp) modülüne alındı; `setup()` en başında `safety_boot_capture()` ile `MCUSR` okunup `wdt_disable()` yapılıyor, `safety_wdt_init()` ise `WDTO_1S` kurup UART'a `WDT_RESET` bildiriyor.
-  - Firmware metinlerinin `F("...")` ile flash'a alınması ve tamponların küçültülmesi Ada/Burak ile koordine edildi (~%70 SRAM hedefi).
+  - SRAM sorunu Ada tarafından iki adımda çözüldü: ayrıntılar **Döngü 3**'te (%87 → %42 → %36).
 - **Ekran Görüntüsü (Eklenecek):** `[Proteus / Arduino IDE derleme & Test T11 ekran görüntüsü buraya konacak]`
 
 ---
 
-## Döngü 3 — (Proteus Entegrasyon Testinden Eklenecek)
+## Döngü 3 — SRAM %87 Taşması: PIN Kontrolünden Sonra Çökme (Ada, Student 3, 17 Aralık) → %42 → %36
+
+- **Kaynak:** [CHANGES.md](../CHANGES.md) (17 Aralık), `interfaces.h`, `fsm.cpp`, `drivers_hw.cpp`, `drivers_mock.cpp`
+- **Başlangıç Prompt / İlk Kod:**
+  > *"ATmega328P için non-blocking FSM, LCD, UART JSON telemetrisi ve 24C04 sürücülerini yaz."* LLM, LCD satırları, durum ve olay adları, JSON anahtarları ve `snprintf` formatları için her yerde düz `"..."` string literal'leri kullandı.
+- **Problem (ne görüldü):** Gerçek sürücülerle (`USE_MOCK_DRIVERS 0`) yapılan derlemede global değişkenler **1789 / 2048 bayt (%87)** yer kaplıyordu; Arduino IDE *"Low memory available, stability problems may occur"* uyarısı verdi. Stack için sadece **259 bayt** kalıyordu. Proteus'ta MCU **her PIN kontrolünden sonra çöküyordu**.
+- **Sebep (neden oldu):** AVR'de (Harvard mimarisi) her string literal açılışta flash'tan **SRAM'deki `.data` bölümüne kopyalanır**. `avr-size` / `avr-objdump` ile bakınca `.data` bölümünün **1076 bayt** olduğu ve büyük kısmının metin olduğu görüldü. PIN doğrulamasında çalışan SHA-256 (`sha256_compress` + `security_hash_pin`) stack'te ~200+ bayt kullanıyor. Bu yüzden stack, global değişkenlerin üzerine yazıyor (stack/heap çakışması) ve MCU çöküyordu.
+- **Mimari Düzeltme (nasıl çözüldü):**
+  - `interfaces.h` içine `fstr_t` tipi ve `FS("...")` makrosu eklendi. AVR'de `PSTR` ile metin flash'ta kalır; tip `const __FlashStringHelper*` olduğu için derleyici RAM ve flash string'lerini karıştırmaya izin vermez. PC test araçlarında hepsi düz `const char*` olur, yani PC kodu değişmez.
+  - Flash'tan okuyan yardımcı makrolar eklendi: `SNPRINTF_FS` (`snprintf_P`), `STRSTR_FS` / `STRCMP_FS` (`strstr_P` / `strcmp_P`), `FS_COPY` (`strncpy_P`), `FS_CHAR` (`pgm_read_byte`).
+  - `uart_send_event_notice`, `uart_send_heartbeat` ve `fsm_get_state_name` artık `fstr_t` kullanıyor. `lcd_set_lines()` için flash versiyonları eklendi: metni 17 baytlık geçici bir stack tamponuna kopyalıp RAM versiyonunu çağırırlar, kalıcı SRAM kullanmazlar.
+  - `fsm.cpp`, `drivers_hw.cpp` ve `drivers_mock.cpp` içindeki tüm sabit metinler flash'a taşındı. FSM mantığı değişmedi. **(Adım 1: %87 → %42)**
+  - **Adım 2 (−122 bayt):**
+    - `FsmContext` içindeki `deny_line1/2` kopyaları kaldırıldı (−34 B); LCD sürücüsü bu satırları zaten tutuyor.
+    - GCC'nin `switch` ifadelerinden SRAM'de oluşturduğu `CSWTCH` işaretçi tabloları `NO_SWITCH_TABLE` ile engellendi (−50 B).
+    - Keypad pin ve tuş tabloları `PROGMEM`'e alındı (−19 B).
+    - Tuş FIFO'su 8'den 4 slota indirildi (−20 B).
+    - **(Adım 2: %42 → %36)**
+  - Bilerek değiştirilmeyenler: 64 baytlık UART satır tamponu (ajan protokolünün `< 64` bayt sınırı buna bağlı) ve Serial / Wire kütüphane tamponları.
+- **Sonuç / Doğrulama:**
+  - Gerçek sürücüler: SRAM **1789 → 877 bayt (%87 → %42)** (Adım 1), sonra **877 → 755 bayt (%42 → %36)** (Adım 2). Flash %67, stack için **1293 bayt** boş. Mock: %28.
+  - `--warnings all` ile hiç uyarı yok; `.data` bölümünde metin kalmadı.
+  - `USE_MOCK_DRIVERS 0` ile yeni `.hex` derlenip `proteus/` klasörüne kondu.
+  - **Henüz yapılmadı:** PC test araçları (`g++` yok) ve Proteus'ta tekrar test (İlay).
+- **Ders:** LLM masaüstü C gibi kod yazdı ve 2 KB SRAM sınırını hesaba katmadı. AVR'de her sabit metin `PROGMEM` / `F()` / `PSTR` ile flash'ta tutulmalı ve her derlemede RAM yüzdesi kontrol edilmeli.
+- **Ekran Görüntüsü (Eklenecek):** `[Arduino IDE derleme çıktısı: önce %87, Adım 1 sonrası %42, Adım 2 sonrası %36]` + `[Proteus: PIN kontrolünden sonra çökme yok]`
+
+---
+
+## Döngü 4 — (Proteus Entegrasyon Testinden Eklenecek)
 
 - **Prompt:** *(İlay'ın yeni `.hex` + `sentry_agent.py` entegrasyonu sırasında karşılaşılan gerçek bir bug — örn. UART/COMPIM satır sonu, debounce veya I2C kurtarma)*
 - **Proteus'ta Görülen Bug + Ekran Görüntüsü:** `[Ekran görüntüsü]`

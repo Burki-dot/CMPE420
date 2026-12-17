@@ -5,6 +5,41 @@
 #include <stdbool.h>
 #include "config.h"
 
+// ---- Flash-resident strings (SRAM saving) ----------------------------------
+// The ATmega328P has only 2 KB of SRAM, and every plain "literal" is copied
+// into SRAM at boot. FS("...") keeps a literal in flash instead. fstr_t is the
+// type of such a string. On the PC testers both fall back to plain const char*.
+#ifdef __AVR__
+#include <avr/pgmspace.h>
+class __FlashStringHelper;
+typedef const __FlashStringHelper* fstr_t;
+#define FS(s)            (reinterpret_cast<fstr_t>(PSTR(s)))
+#define FS_PTR(fs)       (reinterpret_cast<const char*>(fs))
+#define FS_CHAR(fs, i)   ((char)pgm_read_byte(FS_PTR(fs) + (i)))
+#define FS_COPY(d, fs, n) strncpy_P((d), FS_PTR(fs), (n))
+#define SNPRINTF_FS(buf, n, fmt, ...) snprintf_P((buf), (n), PSTR(fmt), __VA_ARGS__)
+#define STRSTR_FS(str, lit)  strstr_P((str), PSTR(lit))
+#define STRCMP_FS(str, lit)  strcmp_P((str), PSTR(lit))
+// Constant lookup tables kept in flash, read back one byte at a time
+#define ROM_TABLE        PROGMEM
+#define ROM_BYTE(p)      pgm_read_byte(p)
+// GCC turns a switch that returns strings into a pointer table in SRAM
+// ("CSWTCH"). This attribute keeps such a switch as plain compare code.
+#define NO_SWITCH_TABLE  __attribute__((optimize("no-tree-switch-conversion")))
+#else
+typedef const char* fstr_t;
+#define FS(s)            (s)
+#define FS_PTR(fs)       (fs)
+#define FS_CHAR(fs, i)   ((fs)[(i)])
+#define FS_COPY(d, fs, n) strncpy((d), (fs), (n))
+#define SNPRINTF_FS(buf, n, fmt, ...) snprintf((buf), (n), fmt, __VA_ARGS__)
+#define STRSTR_FS(str, lit)  strstr((str), (lit))
+#define STRCMP_FS(str, lit)  strcmp((str), (lit))
+#define ROM_TABLE
+#define ROM_BYTE(p)      (*(p))
+#define NO_SWITCH_TABLE
+#endif
+
 // ============================================================================
 // Module Boundary Contracts between Student 2 (FSM), Student 3 (Drivers),
 // and Student 4 (Safety, Watchdog & Host AI Agent)
@@ -85,6 +120,11 @@ void actuator_update_task(uint32_t now_ms);
 
 // 16x2 Character LCD: buffered so unchanged text does not flicker I2C/GPIO
 void lcd_set_lines(const char* line1, const char* line2);
+#ifdef __AVR__
+// Flash-string variants (same behaviour, text stays in flash)
+void lcd_set_lines(fstr_t line1, fstr_t line2);
+void lcd_set_lines(fstr_t line1, const char* line2);
+#endif
 void lcd_refresh_task(void);
 
 // EEPROM (24C04 I2C with bus-hang timeout): returns false on I2C disconnect
@@ -101,9 +141,10 @@ void uart_send_auth_telemetry(const uint16_t* dt_ms,
                               uint8_t pin_len,
                               uint8_t fail_count,
                               uint8_t lockout_tier);
-void uart_send_event_notice(const char* event_name, int32_t value);
+// Event / state names are flash strings: pass them with FS("NAME").
+void uart_send_event_notice(fstr_t event_name, int32_t value);
 // Sent every 1 s: {"type":"HB","st":"IDLE","tier":0}
-void uart_send_heartbeat(const char* state_name, uint8_t lockout_tier);
+void uart_send_heartbeat(fstr_t state_name, uint8_t lockout_tier);
 bool uart_pop_agent_decision(AgentDecision* out_decision);
 void uart_clear_pending_decision(void);
 // true while any line from the agent arrived within AGENT_OFFLINE_TIMEOUT_MS

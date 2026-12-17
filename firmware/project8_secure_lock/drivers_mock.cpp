@@ -241,6 +241,24 @@ void lcd_set_lines(const char* line1, const char* line2) {
     }
 }
 
+#ifdef __AVR__
+// Flash-string variants: copy the fixed text out of flash, then reuse the
+// RAM version (only a 17-byte stack buffer per line, no permanent SRAM)
+void lcd_set_lines(fstr_t line1, const char* line2) {
+    char l1[17];
+    strncpy_P(l1, FS_PTR(line1), 16);
+    l1[16] = '\0';
+    lcd_set_lines(l1, line2);
+}
+
+void lcd_set_lines(fstr_t line1, fstr_t line2) {
+    char l2[17];
+    strncpy_P(l2, FS_PTR(line2), 16);
+    l2[16] = '\0';
+    lcd_set_lines(line1, l2);
+}
+#endif
+
 void lcd_refresh_task(void) {
     if (!g_lcd_dirty) {
         return;
@@ -307,23 +325,23 @@ bool eeprom_append_audit(AuditEventType evt, uint8_t detail, uint32_t uptime_s) 
 }
 
 // ---- UART JSON / Command Parser & Non-Blocking Audit Dump ------------------
-static const char* audit_event_label(uint8_t code) {
+NO_SWITCH_TABLE static fstr_t audit_event_label(uint8_t code) {
     switch (code) {
-        case EVT_SYSTEM_BOOT:        return "BOOT";
-        case EVT_ACCESS_GRANTED:     return "GRANT";
-        case EVT_PIN_WRONG:          return "PIN_ERR";
-        case EVT_LOCKOUT_START:      return "LOCK_ON";
-        case EVT_LOCKOUT_END:        return "LOCK_OFF";
-        case EVT_OTP_CHALLENGE:      return "OTP_REQ";
-        case EVT_OTP_GRANTED:        return "OTP_OK";
-        case EVT_OTP_FAILED:         return "OTP_FAIL";
-        case EVT_AGENT_OFFLINE:      return "AI_OFFLINE";
-        case EVT_AGENT_FORCE_LOCK:   return "AI_LOCK";
-        case EVT_HW_FAULT_I2C:       return "HW_FAULT";
-        case EVT_HW_RECOVERED:       return "HW_RECOV";
-        case EVT_EMERGENCY_EXIT:     return "EMERG_EXIT";
-        case EVT_AGENT_ONLINE:       return "AI_ONLINE";
-        default:                     return "UNKNOWN";
+        case EVT_SYSTEM_BOOT:        return FS("BOOT");
+        case EVT_ACCESS_GRANTED:     return FS("GRANT");
+        case EVT_PIN_WRONG:          return FS("PIN_ERR");
+        case EVT_LOCKOUT_START:      return FS("LOCK_ON");
+        case EVT_LOCKOUT_END:        return FS("LOCK_OFF");
+        case EVT_OTP_CHALLENGE:      return FS("OTP_REQ");
+        case EVT_OTP_GRANTED:        return FS("OTP_OK");
+        case EVT_OTP_FAILED:         return FS("OTP_FAIL");
+        case EVT_AGENT_OFFLINE:      return FS("AI_OFFLINE");
+        case EVT_AGENT_FORCE_LOCK:   return FS("AI_LOCK");
+        case EVT_HW_FAULT_I2C:       return FS("HW_FAULT");
+        case EVT_HW_RECOVERED:       return FS("HW_RECOV");
+        case EVT_EMERGENCY_EXIT:     return FS("EMERG_EXIT");
+        case EVT_AGENT_ONLINE:       return FS("AI_ONLINE");
+        default:                     return FS("UNKNOWN");
     }
 }
 
@@ -386,32 +404,32 @@ static void step_nonblocking_dump(void) {
 }
 
 static void handle_rx_command(const char* line, uint32_t now_ms) {
-    if (strcmp(line, "DUMP") == 0 || strstr(line, "\"DUMP\"") != NULL) {
+    if (STRCMP_FS(line, "DUMP") == 0 || STRSTR_FS(line, "\"DUMP\"") != NULL) {
         start_nonblocking_dump();
         return;
     }
 
     // Any JSON command line proves the agent is alive
-    if (line[0] == '{' && strstr(line, "\"cmd\"") != NULL) {
+    if (line[0] == '{' && STRSTR_FS(line, "\"cmd\"") != NULL) {
         g_agent_seen = true;
         g_agent_last_rx_ms = now_ms;
     }
 
     // Heartbeat reply only: marks the agent online, never a decision
-    if (strstr(line, "\"ACK\"") != NULL) {
+    if (STRSTR_FS(line, "\"ACK\"") != NULL) {
         return;
     }
 
-    if (strstr(line, "\"ALLOW\"") != NULL) {
+    if (STRSTR_FS(line, "\"ALLOW\"") != NULL) {
         g_pending_cmd.type = AGENT_CMD_ALLOW;
         return;
     }
 
-    if (strstr(line, "\"OTP\"") != NULL || strstr(line, "\"OTP_CHALLENGE\"") != NULL) {
+    if (STRSTR_FS(line, "\"OTP\"") != NULL || STRSTR_FS(line, "\"OTP_CHALLENGE\"") != NULL) {
         // Extracts 4-digit code after "code":"XXXX" or "otp":"XXXX"
-        const char* p = strstr(line, "\"code\"");
+        const char* p = STRSTR_FS(line, "\"code\"");
         if (p == NULL) {
-            p = strstr(line, "\"otp\"");
+            p = STRSTR_FS(line, "\"otp\"");
         }
         if (p != NULL) {
             const char* colon = strchr(p, ':');
@@ -429,9 +447,9 @@ static void handle_rx_command(const char* line, uint32_t now_ms) {
         return;
     }
 
-    if (strstr(line, "\"LOCKOUT\"") != NULL || strstr(line, "\"SET_LOCKOUT\"") != NULL) {
+    if (STRSTR_FS(line, "\"LOCKOUT\"") != NULL || STRSTR_FS(line, "\"SET_LOCKOUT\"") != NULL) {
         uint16_t sec = (uint16_t)BASE_LOCKOUT_SEC;
-        const char* p = strstr(line, "\"sec\"");
+        const char* p = STRSTR_FS(line, "\"sec\"");
         if (p != NULL) {
             const char* colon = strchr(p, ':');
             if (colon != NULL) {
@@ -504,7 +522,7 @@ void uart_send_auth_telemetry(const uint16_t* dt_ms,
     Serial.println(F("]}"));
 }
 
-void uart_send_event_notice(const char* event_name, int32_t value) {
+void uart_send_event_notice(fstr_t event_name, int32_t value) {
     Serial.print(F("{\"type\":\"EVENT\",\"evt\":\""));
     Serial.print(event_name);
     Serial.print(F("\",\"val\":"));
@@ -512,7 +530,7 @@ void uart_send_event_notice(const char* event_name, int32_t value) {
     Serial.println('}');
 }
 
-void uart_send_heartbeat(const char* state_name, uint8_t lockout_tier) {
+void uart_send_heartbeat(fstr_t state_name, uint8_t lockout_tier) {
     Serial.print(F("{\"type\":\"HB\",\"st\":\""));
     Serial.print(state_name);
     Serial.print(F("\",\"tier\":"));

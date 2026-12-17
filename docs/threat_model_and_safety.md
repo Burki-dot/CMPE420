@@ -41,7 +41,7 @@ Sistem fiziksel bir kapı kilidi denetleyicisi (`ATmega328P`) ve gözetleyici bi
 
 | ID | Senaryo / Enjekte Edilen Hata | Beklenen Sonuç | Değişmez | PC / Birim Test Durumu | Proteus Canlı Test Durumu |
 |---|---|---|---|---|---|
-| **T1** | Doğru PIN (`1234#`), ajan çevrimdışı veya `ALLOW` | Röle `5 s` açılır (`+4.41 V` bobin), sonra kapanır; `GRANT` loglanır | I1, I2, I7 | Geçti (`pc_fsm_sim` + `driver_test`) | Bekliyor (RAM fix + yeni `.hex` sonrası) |
+| **T1** | Doğru PIN (`1234#`), ajan çevrimdışı veya `ALLOW` | Röle `5 s` açılır (`+4.41 V` bobin), sonra kapanır; `GRANT` loglanır | I1, I2, I7 | Geçti (`pc_fsm_sim` + `driver_test`) | Bekliyor (RAM fix tamam, %36; yeni `.hex` hazır, Proteus testi bekleniyor) |
 | **T2** | 3 kez art arda yanlış PIN | `30 s` geri sayımlı `LOCKOUT`; tuşlar yoksayılır (**Canlı Demo**) | I3 | Geçti (`pc_fsm_sim`) | Bekliyor |
 | **T3** | T2 sonrası 3 kez daha yanlış PIN | `60 s` üstel kilitleme (Tier 2 doubling) | I3 | — (Kodda doğrulandı, Proteus'ta koşulacak) | Bekliyor |
 | **T4** | `LOCKOUT` sırasında `RESET` butonuna basma | Sistem yeniden başlar ve kalan kilit seviyesiyle `LOCKOUT` devam eder (**Canlı Demo**) | I4 | Geçti (`pc_fsm_sim` + `driver_test`) | Bekliyor |
