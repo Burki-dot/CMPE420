@@ -3,6 +3,7 @@
 *.workspace
 Backup Of *
 Last Loaded *
+Project Backups/
 proteus/Debug/
 
 # Arduino IDE temporary build artifacts (unless explicitly tracked in proteus/)

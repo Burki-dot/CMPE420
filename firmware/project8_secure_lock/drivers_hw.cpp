@@ -47,9 +47,14 @@
 #define EXT_I2C_BASE_ADDR     0x50U
 #define EXT_PAGE_SIZE         16U
 #define EXT_WRITE_TIMEOUT_US  10000UL  // 24C04 write cycle is 5 ms max
-#define EXT_PROBE_PERIOD_MS   500UL    // Idle bus check (detects a cut SDA)
+#define EXT_PROBE_PERIOD_MS   500UL    // Idle bus check (detects a cut bus, e.g. I2C_CUT on SCL)
+#define EXT_I2C_CLOCK_HZ      100000UL // Standard-mode I2C
+#define EXT_WIRE_TIMEOUT_US   3000UL   // Wire timeout: a stuck bus cannot hang the MCU
+#define EXT_READ_CHUNK        16U      // Bytes per read (fits the 32-byte Wire buffer)
+#define EXT_BLOCK_SIZE        0x100U   // 24C04 = two 256-byte blocks
 
 #define EXT_MAGIC_ADDR        0x000U   // 0xA5 0x5A <layout version>
+#define EXT_MAGIC_LEN         3U
 #define EXT_MAGIC_0           0xA5U
 #define EXT_MAGIC_1           0x5AU
 #define EXT_LAYOUT_VERSION    0x02U
@@ -75,6 +80,13 @@
 
 #define KEY_DEBOUNCE_SCANS    4U       // 4 x 5 ms = 20 ms stable
 #define KEY_STUCK_MS          5000UL
+#define KEY_FIFO_SLOTS        4U       // Ring buffer: 3 usable slots
+
+#define LCD_COLS              16U      // LM016L 16x2
+#define LCD_ROWS              2U
+
+#define UART_RX_LINE_LEN      64U      // Longest accepted line incl. '\0'
+#define UART_RX_BUDGET        32U      // Max bytes handled per 10 ms tick
 
 static_assert(sizeof(AuthStorage) == PIN_HASH_LEN + 3U, "AuthStorage must be packed");
 static_assert((EXT_RING_ADDR % REC_SIZE) == 0U, "Ring slots must be page-aligned");
@@ -102,8 +114,8 @@ static uint32_t g_kp_press_ms;
 static bool     g_kp_stuck;
 // 4 slots (3 usable): keys are debounced over 20 ms and the FSM pops them
 // every 20 ms, so more than one waiting key never happens in practice
-static char     g_key_fifo[4];
-static uint32_t g_key_time[4];
+static char     g_key_fifo[KEY_FIFO_SLOTS];
+static uint32_t g_key_time[KEY_FIFO_SLOTS];
 static uint8_t  g_key_head;
 static uint8_t  g_key_tail;
 
@@ -123,7 +135,7 @@ typedef struct {
 static RingState g_ext_ring;
 static RingState g_int_ring;
 
-static char     g_rx_line[64];
+static char     g_rx_line[UART_RX_LINE_LEN];
 static uint8_t  g_rx_len;
 static bool     g_rx_discard;          // Overlong / junk line: drop until '\n'
 #if DEBUG_SERIAL_KEYS
@@ -267,8 +279,8 @@ static bool ext_read(uint16_t addr, uint8_t* out, uint8_t len) {
             return false;
         }
         // Stay inside one 256-byte block and inside the 32-byte Wire buffer
-        uint16_t block_room = (uint16_t)(0x100U - (addr & 0xFFU));
-        uint8_t n = (len < 16U) ? len : 16U;
+        uint16_t block_room = (uint16_t)(EXT_BLOCK_SIZE - (addr & 0xFFU));
+        uint8_t n = (len < EXT_READ_CHUNK) ? len : EXT_READ_CHUNK;
         if (n > block_room) {
             n = (uint8_t)block_room;
         }
@@ -388,8 +400,8 @@ static bool auth_write_copy(uint16_t addr, const AuthStorage* auth) {
 }
 
 static void ext_format_if_needed(void) {
-    uint8_t magic[3];
-    if (!ext_read(EXT_MAGIC_ADDR, magic, 3U)) {
+    uint8_t magic[EXT_MAGIC_LEN];
+    if (!ext_read(EXT_MAGIC_ADDR, magic, EXT_MAGIC_LEN)) {
         return;
     }
     if (magic[0] == EXT_MAGIC_0 && magic[1] == EXT_MAGIC_1 && magic[2] == EXT_LAYOUT_VERSION) {
@@ -415,8 +427,8 @@ static void ext_format_if_needed(void) {
     }
 
     // Magic last: an interrupted format is simply redone on the next boot
-    uint8_t new_magic[3] = {EXT_MAGIC_0, EXT_MAGIC_1, EXT_LAYOUT_VERSION};
-    ext_write(EXT_MAGIC_ADDR, new_magic, 3U);
+    uint8_t new_magic[EXT_MAGIC_LEN] = {EXT_MAGIC_0, EXT_MAGIC_1, EXT_LAYOUT_VERSION};
+    ext_write(EXT_MAGIC_ADDR, new_magic, EXT_MAGIC_LEN);
 }
 
 // ============================================================================
@@ -455,7 +467,7 @@ void drivers_init(void) {
         pinMode(ROM_BYTE(&KP_COLS[c]), INPUT_PULLUP);
     }
 
-    g_lcd.begin(16, 2);
+    g_lcd.begin(LCD_COLS, LCD_ROWS);
     g_lcd.clear();
 
     // Internal fallback log
@@ -464,9 +476,9 @@ void drivers_init(void) {
 
     // External 24C04 on I2C
     Wire.begin();
-    Wire.setClock(100000UL);
+    Wire.setClock(EXT_I2C_CLOCK_HZ);
 #if defined(WIRE_HAS_TIMEOUT)
-    Wire.setWireTimeout(3000UL, true);  // A shorted/cut bus cannot hang the MCU
+    Wire.setWireTimeout(EXT_WIRE_TIMEOUT_US, true);
 #endif
     g_ext_ok = true;
     g_ext_last_probe_ms = millis();
@@ -651,7 +663,7 @@ static void uart_send_log(uint16_t seq, uint32_t ts, uint8_t evt, uint8_t detail
 
 bool eeprom_is_healthy(void) {
     uint32_t now = millis();
-    // Periodic ACK probe so a cut SDA is noticed even when nothing is written
+    // Periodic ACK probe so a cut bus is noticed even when nothing is written
     if (g_ext_ok && (now - g_ext_last_probe_ms) >= EXT_PROBE_PERIOD_MS) {
         g_ext_last_probe_ms = now;
         if (!ext_ack(EXT_I2C_BASE_ADDR)) {
@@ -955,8 +967,8 @@ static void handle_rx_line(const char* line, uint32_t now_ms) {
 }
 
 void uart_poll_task(uint32_t now_ms) {
-    // At most 32 bytes per 10 ms tick (9600 baud delivers ~10): non-blocking
-    uint8_t budget = 32U;
+    // At most UART_RX_BUDGET bytes per 10 ms tick (9600 baud delivers ~10): non-blocking
+    uint8_t budget = UART_RX_BUDGET;
     while (Serial.available() > 0 && budget > 0U) {
         budget--;
         char c = (char)Serial.read();

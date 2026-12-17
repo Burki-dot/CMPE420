@@ -31,8 +31,10 @@ Sanal ölçüm cihazları ve doğrulanan okumalar:
 - **DC Voltmetre:** röle bobininin üzerinde (+5 V ile `COIL_LOW` arası). Boşta **0.00 V**, EXIT/doğru PIN ile röle çekince **+4.41 V** (aradaki ~0.6 V transistör üzerinde düşer, röle her seferinde çekti).
 - **Dijital Osiloskop (DC kuplaj):** A = `RELAY_CMD` (PB4), B = `COIL_LOW`. Röle çekerken A yükselir, B düşer.
 - **Logic Analyser:** A0–A3 = `ROW1`–`ROW4`, A4 = `SDA`, A5 = `SCL`, A6 = `MCU_TX`. 0.25–0.5 ms çözünürlükte SDA/SCL ve TX paketleri görünür; tuş takımı satır darbeleri çok kısa olduğundan (mikrosaniye) bu çözünürlükte görünmez, daha ince çözünürlük gerekir.
-- **I2C Debugger:** SDA/SCL üzerinde, EEPROM yazma/okumalarını ACK/NACK ile gösterir.
+- **I2C Debugger:** kayıtlı şemada **yok** (Ada, 18 Aralık: önceki satır yanlıştı). 18 Aralık'ta geçici olarak eklendi (SDA → R1 tarafı, SCL → `I2C_CUT`'ın MCU tarafı), bir sayfa yazması yakalandı, sonra Ctrl+Z ile geri alındı ve **kaydedilmedi**. Gerekirse aynı şekilde Virtual Instruments modundan eklenebilir. Ayrıntılar `CHANGES.md`'de.
 
 Şema 6 etiketli bloğa ayrıldı: `MCU + LCD`, `INPUTS: KEYPAD`, `INPUTS: EXIT + RESET`, `I2C BUS (EEPROM)`, `POWER STAGE: RELAY DRIVER + BUZZER`, `COMMS (UART / COMPIM)`.
+
+> **Not (18 Aralık, Ada):** Proteus bir otomatik kayıt klasörü (`Project Backups/`) oluşturabilir; `.gitignore`'a eklendi, commit edilmez. Proje açılırken otomatik kaydı geri yüklemeyi sorarsa **Hayır** deyin.
 
 > **Not:** Bu README, Student 1 (Hardware & Simulation Architect) tarafından 16 Aralık 2026'da güncellendi.
