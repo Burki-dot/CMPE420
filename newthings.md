@@ -47,7 +47,7 @@ Gate M2 is **Dec 16** and code freeze is **Dec 18**, so the items at the top of 
 
 ## 2. Ada: Student 3, drivers and interface
 
-1. **Agree with Burak to set `USE_MOCK_DRIVERS 0` in `config.h`**, so the Proteus hex uses the real 24C04 driver. With `1`, the I2C bus stays silent and the 24C04 is never used.
+1. ✅ **Done (Dec 17):** `USE_MOCK_DRIVERS` is now `0` in `config.h`, and the new hex in `proteus/` uses the real drivers. The RAM bug is fixed too: 87% → 36% (see `CHANGES.md`).
 2. **Add a `HANG` debug command** to the UART parser (it runs `while(1);`). Put it behind a debug `#define`. Roadmap test T11 needs it to prove the watchdog resets the MCU.
 3. **Add a `WDT_RESET` event code**, so that `DUMP` prints it. It doesn't exist yet: the event list in `interfaces.h` has BOOT but no WDT_RESET. Do this together with Ata's item A3.
 4. Optional: `TIME <epoch>` is still not implemented. It's in the roadmap, but the assignment doesn't require it.
@@ -55,7 +55,7 @@ Gate M2 is **Dec 16** and code freeze is **Dec 18**, so the items at the top of 
 
 ## 3. Burak: Student 2, FSM and algorithm
 
-1. Agree on `USE_MOCK_DRIVERS 0` with Ada (see above).
+1. ✅ `USE_MOCK_DRIVERS 0` is done (Dec 17, see Ada's item 1). Note: `fsm.cpp` now uses `FS("...")` for fixed text and no longer has `deny_line1/2`; the logic is unchanged.
 2. **Timing budget without the A2 pin:** measure the hash + compare time with `micros()` and print it, for example in `STATUS`. Put the real numbers in the report's timing table, and drop "A2 debug pin" from it.
 3. The roadmap says to enrol over the first 10 entries, but `sentry_model.py` uses 5 (`DEFAULT_ENROLL_SAMPLES = 5`). Either choice works. Make the report say what the code does.
 4. Make sure the report and slide 3 use the repo protocol (`AUTH_REQ` / `ALLOW` / `OTP` / `LOCKOUT`), not the roadmap's (`AUTH` / `LOCKLVL` / OTP hash).

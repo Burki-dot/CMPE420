@@ -12,7 +12,7 @@
 // Virtual Terminal before Student 3 finishes physical keypad/LCD/I2C drivers.
 // Set to 0 when linking Student 3's hardware driver implementation.
 #ifndef USE_MOCK_DRIVERS          // PC driver tests pass -DUSE_MOCK_DRIVERS=0
-#define USE_MOCK_DRIVERS          1
+#define USE_MOCK_DRIVERS          0
 #endif
 
 // ---- ATmega328P Pin Mapping (Arduino Uno Digital / Analog Numbering) -------

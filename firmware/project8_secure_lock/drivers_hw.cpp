@@ -77,9 +77,10 @@ static LiquidCrystal g_lcd(PIN_LCD_RS, PIN_LCD_EN, PIN_LCD_D4, PIN_LCD_D5, PIN_L
 static char  g_lcd_line[2][17];
 static bool  g_lcd_dirty[2];
 
-static const uint8_t KP_ROWS[KEYPAD_ROWS] = {PIN_KP_ROW0, PIN_KP_ROW1, PIN_KP_ROW2, PIN_KP_ROW3};
-static const uint8_t KP_COLS[KEYPAD_COLS] = {PIN_KP_COL0, PIN_KP_COL1, PIN_KP_COL2};
-static const char KP_MAP[KEYPAD_ROWS][KEYPAD_COLS] = {
+// Pin and key tables live in flash (ROM_TABLE), read with ROM_BYTE()
+static const uint8_t KP_ROWS[KEYPAD_ROWS] ROM_TABLE = {PIN_KP_ROW0, PIN_KP_ROW1, PIN_KP_ROW2, PIN_KP_ROW3};
+static const uint8_t KP_COLS[KEYPAD_COLS] ROM_TABLE = {PIN_KP_COL0, PIN_KP_COL1, PIN_KP_COL2};
+static const char KP_MAP[KEYPAD_ROWS][KEYPAD_COLS] ROM_TABLE = {
     {'1', '2', '3'},
     {'4', '5', '6'},
     {'7', '8', '9'},
@@ -90,8 +91,10 @@ static char     g_kp_stable;
 static uint8_t  g_kp_count;
 static uint32_t g_kp_press_ms;
 static bool     g_kp_stuck;
-static char     g_key_fifo[8];
-static uint32_t g_key_time[8];
+// 4 slots (3 usable): keys are debounced over 20 ms and the FSM pops them
+// every 20 ms, so more than one waiting key never happens in practice
+static char     g_key_fifo[4];
+static uint32_t g_key_time[4];
 static uint8_t  g_key_head;
 static uint8_t  g_key_tail;
 
@@ -437,10 +440,10 @@ void drivers_init(void) {
     digitalWrite(PIN_BUZZER, LOW);
 
     for (uint8_t r = 0U; r < KEYPAD_ROWS; r++) {
-        pinMode(KP_ROWS[r], INPUT);     // Hi-Z when not scanned
+        pinMode(ROM_BYTE(&KP_ROWS[r]), INPUT);     // Hi-Z when not scanned
     }
     for (uint8_t c = 0U; c < KEYPAD_COLS; c++) {
-        pinMode(KP_COLS[c], INPUT_PULLUP);
+        pinMode(ROM_BYTE(&KP_COLS[c]), INPUT_PULLUP);
     }
 
     g_lcd.begin(16, 2);
@@ -482,15 +485,15 @@ static void push_key(char k, uint32_t t_ms) {
 static char scan_matrix_once(void) {
     char detected = '\0';
     for (uint8_t r = 0U; r < KEYPAD_ROWS && detected == '\0'; r++) {
-        pinMode(KP_ROWS[r], OUTPUT);
-        digitalWrite(KP_ROWS[r], LOW);
+        pinMode(ROM_BYTE(&KP_ROWS[r]), OUTPUT);
+        digitalWrite(ROM_BYTE(&KP_ROWS[r]), LOW);
         for (uint8_t c = 0U; c < KEYPAD_COLS; c++) {
-            if (digitalRead(KP_COLS[c]) == LOW) {
-                detected = KP_MAP[r][c];
+            if (digitalRead(ROM_BYTE(&KP_COLS[c])) == LOW) {
+                detected = (char)ROM_BYTE(&KP_MAP[r][c]);
                 break;
             }
         }
-        pinMode(KP_ROWS[r], INPUT);     // Back to Hi-Z: no row-to-row short
+        pinMode(ROM_BYTE(&KP_ROWS[r]), INPUT);     // Back to Hi-Z: no row-to-row short
     }
     return detected;
 }
@@ -515,14 +518,14 @@ void keypad_scan_task(uint32_t now_ms) {
             push_key(raw, now_ms);
         } else if (g_kp_stuck) {
             g_kp_stuck = false;
-            uart_send_event_notice("KEY_RELEASED", 0);
+            uart_send_event_notice(FS("KEY_RELEASED"), 0);
         }
     }
 
     if (g_kp_stable != '\0' && !g_kp_stuck &&
         (now_ms - g_kp_press_ms) >= KEY_STUCK_MS) {
         g_kp_stuck = true;
-        uart_send_event_notice("KEY_STUCK", (int32_t)g_kp_stable);
+        uart_send_event_notice(FS("KEY_STUCK"), (int32_t)g_kp_stable);
     }
 }
 
@@ -573,7 +576,7 @@ void actuator_update_task(uint32_t now_ms) {
     // Independent safety net for invariant I2 (relay on at most ~5 s)
     if (g_relay_open && (now_ms - g_relay_on_ms) >= RELAY_HARD_MAX_MS) {
         door_relay_set(false);
-        uart_send_event_notice("RELAY_HARD_CUTOFF", 1);
+        uart_send_event_notice(FS("RELAY_HARD_CUTOFF"), 1);
     }
 }
 
@@ -603,6 +606,24 @@ void lcd_set_lines(const char* line1, const char* line2) {
         }
     }
 }
+
+#ifdef __AVR__
+// Flash-string variants: copy the fixed text out of flash, then reuse the
+// RAM version (only a 17-byte stack buffer per line, no permanent SRAM)
+void lcd_set_lines(fstr_t line1, const char* line2) {
+    char l1[17];
+    strncpy_P(l1, FS_PTR(line1), 16);
+    l1[16] = '\0';
+    lcd_set_lines(l1, line2);
+}
+
+void lcd_set_lines(fstr_t line1, fstr_t line2) {
+    char l2[17];
+    strncpy_P(l2, FS_PTR(line2), 16);
+    l2[16] = '\0';
+    lcd_set_lines(line1, l2);
+}
+#endif
 
 void lcd_refresh_task(void) {
     for (uint8_t row = 0U; row < 2U; row++) {
@@ -707,23 +728,23 @@ bool eeprom_append_audit(AuditEventType evt, uint8_t detail, uint32_t uptime_s) 
 // ============================================================================
 // UART: labels, DUMP, STATUS, agent commands, JSON output
 // ============================================================================
-static const char* audit_event_label(uint8_t code) {
+NO_SWITCH_TABLE static fstr_t audit_event_label(uint8_t code) {
     switch (code) {
-        case EVT_SYSTEM_BOOT:        return "BOOT";
-        case EVT_ACCESS_GRANTED:     return "GRANT";
-        case EVT_PIN_WRONG:          return "DENY";
-        case EVT_LOCKOUT_START:      return "LOCKOUT_START";
-        case EVT_LOCKOUT_END:        return "LOCKOUT_END";
-        case EVT_OTP_CHALLENGE:      return "OTP_CHALLENGE";
-        case EVT_OTP_GRANTED:        return "OTP_PASS";
-        case EVT_OTP_FAILED:         return "OTP_FAIL";
-        case EVT_AGENT_OFFLINE:      return "AGENT_OFFLINE";
-        case EVT_AGENT_FORCE_LOCK:   return "AGENT_LOCK";
-        case EVT_HW_FAULT_I2C:       return "EEPROM_FAULT";
-        case EVT_HW_RECOVERED:       return "EEPROM_RECOVERED";
-        case EVT_EMERGENCY_EXIT:     return "EMERGENCY_EXIT";
-        case EVT_AGENT_ONLINE:       return "AGENT_ONLINE";
-        default:                     return "UNKNOWN";
+        case EVT_SYSTEM_BOOT:        return FS("BOOT");
+        case EVT_ACCESS_GRANTED:     return FS("GRANT");
+        case EVT_PIN_WRONG:          return FS("DENY");
+        case EVT_LOCKOUT_START:      return FS("LOCKOUT_START");
+        case EVT_LOCKOUT_END:        return FS("LOCKOUT_END");
+        case EVT_OTP_CHALLENGE:      return FS("OTP_CHALLENGE");
+        case EVT_OTP_GRANTED:        return FS("OTP_PASS");
+        case EVT_OTP_FAILED:         return FS("OTP_FAIL");
+        case EVT_AGENT_OFFLINE:      return FS("AGENT_OFFLINE");
+        case EVT_AGENT_FORCE_LOCK:   return FS("AGENT_LOCK");
+        case EVT_HW_FAULT_I2C:       return FS("EEPROM_FAULT");
+        case EVT_HW_RECOVERED:       return FS("EEPROM_RECOVERED");
+        case EVT_EMERGENCY_EXIT:     return FS("EMERGENCY_EXIT");
+        case EVT_AGENT_ONLINE:       return FS("AGENT_ONLINE");
+        default:                     return FS("UNKNOWN");
     }
 }
 
@@ -811,9 +832,9 @@ static void send_status(void) {
 
 // Copies exactly OTP_LEN digits that follow "code": (or "otp":)
 static bool parse_otp_code(const char* line, char out[OTP_LEN + 1]) {
-    const char* p = strstr(line, "\"code\"");
+    const char* p = STRSTR_FS(line, "\"code\"");
     if (p == NULL) {
-        p = strstr(line, "\"otp\"");
+        p = STRSTR_FS(line, "\"otp\"");
     }
     if (p == NULL || (p = strchr(p, ':')) == NULL) {
         return false;
@@ -832,15 +853,15 @@ static bool parse_otp_code(const char* line, char out[OTP_LEN + 1]) {
 }
 
 static void handle_rx_line(const char* line, uint32_t now_ms) {
-    if (strcmp(line, "DUMP") == 0) {
+    if (STRCMP_FS(line, "DUMP") == 0) {
         start_nonblocking_dump();
         return;
     }
-    if (strcmp(line, "STATUS") == 0) {
+    if (STRCMP_FS(line, "STATUS") == 0) {
         send_status();
         return;
     }
-    if (line[0] != '{' || strstr(line, "\"cmd\"") == NULL) {
+    if (line[0] != '{' || STRSTR_FS(line, "\"cmd\"") == NULL) {
         return;                         // Unknown text: ignored
     }
 
@@ -848,22 +869,22 @@ static void handle_rx_line(const char* line, uint32_t now_ms) {
     g_agent_seen = true;
     g_agent_last_rx_ms = now_ms;
 
-    if (strstr(line, "\"ACK\"") != NULL) {
+    if (STRSTR_FS(line, "\"ACK\"") != NULL) {
         return;                         // Heartbeat reply only, not a decision
     }
-    if (strstr(line, "\"ALLOW\"") != NULL) {
+    if (STRSTR_FS(line, "\"ALLOW\"") != NULL) {
         g_pending_cmd.type = AGENT_CMD_ALLOW;
         return;
     }
-    if (strstr(line, "\"OTP\"") != NULL) {
+    if (STRSTR_FS(line, "\"OTP\"") != NULL) {
         if (parse_otp_code(line, g_pending_cmd.otp_code)) {
             g_pending_cmd.type = AGENT_CMD_OTP;
         }
         return;
     }
-    if (strstr(line, "\"LOCKOUT\"") != NULL) {
+    if (STRSTR_FS(line, "\"LOCKOUT\"") != NULL) {
         uint16_t sec = (uint16_t)BASE_LOCKOUT_SEC;
-        const char* p = strstr(line, "\"sec\"");
+        const char* p = STRSTR_FS(line, "\"sec\"");
         if (p != NULL && (p = strchr(p, ':')) != NULL) {
             long parsed = atol(p + 1);
             if (parsed > 0L && parsed <= (long)MAX_LOCKOUT_SEC) {
@@ -936,7 +957,7 @@ void uart_send_auth_telemetry(const uint16_t* dt_ms,
     Serial.println(F("]}"));
 }
 
-void uart_send_event_notice(const char* event_name, int32_t value) {
+void uart_send_event_notice(fstr_t event_name, int32_t value) {
     Serial.print(F("{\"type\":\"EVENT\",\"evt\":\""));
     Serial.print(event_name);
     Serial.print(F("\",\"val\":"));
@@ -944,7 +965,7 @@ void uart_send_event_notice(const char* event_name, int32_t value) {
     Serial.println('}');
 }
 
-void uart_send_heartbeat(const char* state_name, uint8_t lockout_tier) {
+void uart_send_heartbeat(fstr_t state_name, uint8_t lockout_tier) {
     Serial.print(F("{\"type\":\"HB\",\"st\":\""));
     Serial.print(state_name);
     Serial.print(F("\",\"tier\":"));

@@ -51,10 +51,7 @@ typedef struct {
     // Active lockout target duration (ms)
     uint32_t    lockout_duration_ms;
     uint32_t    last_lcd_sec;
-
-    // Temporary UI denial lines
-    char        deny_line1[17];
-    char        deny_line2[17];
+    // (No denial-text copy here: the LCD driver already buffers both lines.)
 } FsmContext;
 
 // Initializes FSM context and enters FSM_BOOT
@@ -65,7 +62,7 @@ void fsm_update_task(uint32_t now_ms);
 
 // Read-only state accessors for telemetry / debugging
 FsmState fsm_get_state(void);
-const char* fsm_get_state_name(FsmState st);
+fstr_t fsm_get_state_name(FsmState st);
 uint8_t fsm_get_lockout_tier(void);
 uint32_t fsm_compute_lockout_sec(uint8_t tier);
 
