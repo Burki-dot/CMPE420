@@ -6,10 +6,10 @@
 // ============================================================================
 
 #include <Arduino.h>
-#include <avr/wdt.h>
 #include "config.h"
 #include "interfaces.h"
 #include "fsm.h"
+#include "safety.h"
 
 // Periodic task timestamps (unsigned 32-bit wraparound-safe)
 static uint32_t g_last_keypad_ms    = 0UL;
@@ -19,41 +19,8 @@ static uint32_t g_last_fsm_ms       = 0UL;
 static uint32_t g_last_lcd_ms       = 0UL;
 static uint32_t g_last_heartbeat_ms = 0UL;
 
-// ---- Student 4 (Ata) placeholders: watchdog + emergency exit ---------------
-// These live here until safety.cpp exists; Ata can move them there unchanged.
-static volatile bool g_exit_requested = false;
-
-static void exit_button_isr(void) {
-    g_exit_requested = true;   // Keep the ISR tiny: the FSM does the work
-}
-
-void safety_exit_init(void) {
-    pinMode(PIN_EXIT_BUTTON, INPUT_PULLUP);
-    attachInterrupt(digitalPinToInterrupt(PIN_EXIT_BUTTON), exit_button_isr, FALLING);
-}
-
-bool safety_exit_requested(void) {
-    noInterrupts();
-    bool req = g_exit_requested;
-    g_exit_requested = false;
-    interrupts();
-    return req;
-}
-
-void safety_wdt_init(void) {
-    // Clear WDRF in MCUSR first to prevent continuous reset loops on AVR
-    cli();
-    wdt_reset();
-    MCUSR &= ~(1U << WDRF);
-    wdt_enable(WDTO_2S);
-    sei();
-}
-
-void safety_wdt_kick(void) {
-    wdt_reset();
-}
-
 void setup(void) {
+    safety_boot_capture();
     drivers_init();
     safety_exit_init();
 
