@@ -32,7 +32,8 @@
 - **Normal Ritim ($R < 2.0$ — İtiraz Yok):** `{"cmd":"ALLOW"}\n`
 - **Şüpheli Ritim ($2.0 \le R < 4.0$ — 4 Haneli Dinamik OTP İste):** `{"cmd":"OTP","code":"4829"}\n`
 - **Saldırı / Bot Hızı ($R \ge 4.0$ veya $\Delta t_i < 45\text{ ms}$):** `{"cmd":"LOCKOUT","sec":120}\n` *(Firmware `max(formül, sec)` uygular ve `900 s` ile sınırlar; ajan kilidi kısaltamaz — Invariant I6).*
-- **Denetim Kayıtlarını veya Durumu İste:** `DUMP\n` veya `STATUS\n`
+- **Denetim Kayıtlarını veya Durumu İste:** `DUMP\n` veya `STATUS\n` (`STATUS` yanıtında 17 Aralık'tan beri ek bir `stack_min_free` alanı var. Ajan bilmediği alanları yok saydığı için değişiklik gerekmez.)
+- **T11 (Watchdog):** `HANG\n` gönderin. Firmware 17 Aralık'tan beri bunu destekliyor (`DEBUG_HANG_CMD 1`): MCU `while(1)`'e girer, ~1 s sonra watchdog resetler, açılışta `{"type":"EVENT","evt":"WDT_RESET","val":1}` gelir ve `DUMP` içinde `WDT_RESET` kaydı görünür.
 
 ---
 

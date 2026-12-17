@@ -32,6 +32,15 @@
 #define DEBUG_SERIAL_KEYS 0
 #endif
 
+// Debug command for test T11: "HANG" on the UART enters while(1) so the 1 s
+// watchdog must reset the MCU; the next boot logs WDT_RESET. Left ON in the
+// demo hex so T11 can be shown in Proteus with the one hex we hand in.
+// Safe to leave on: a reset never opens the door (relay is off at boot) and
+// an active lockout survives it (stored in EEPROM). Set to 0 for a product.
+#ifndef DEBUG_HANG_CMD
+#define DEBUG_HANG_CMD 1
+#endif
+
 // ============================================================================
 // 24C04 memory map (512 bytes, 16-byte pages, two 256-byte blocks 0x50/0x51)
 // ============================================================================
@@ -744,6 +753,7 @@ NO_SWITCH_TABLE static fstr_t audit_event_label(uint8_t code) {
         case EVT_HW_RECOVERED:       return FS("EEPROM_RECOVERED");
         case EVT_EMERGENCY_EXIT:     return FS("EMERGENCY_EXIT");
         case EVT_AGENT_ONLINE:       return FS("AGENT_ONLINE");
+        case EVT_WDT_RESET:          return FS("WDT_RESET");
         default:                     return FS("UNKNOWN");
     }
 }
@@ -818,6 +828,40 @@ static void step_nonblocking_dump(void) {
     Serial.println(rec[6]);
 }
 
+// ============================================================================
+// Stack high-water mark ("stack painting")
+//   At boot, before main(), all free SRAM between the globals and the stack
+//   is filled with STACK_PAINT. The stack grows down into it and overwrites
+//   the pattern. Counting the untouched bytes from the bottom up gives the
+//   smallest amount of free RAM there has ever been since reset. STATUS
+//   reports it as "stack_min_free" (bytes). No malloc is used anywhere.
+// ============================================================================
+#ifdef __AVR__
+#define STACK_PAINT 0xC5U
+extern uint8_t __heap_start;   // Linker symbol: first byte after the globals
+
+// Runs in .init3: after the stack pointer and r1 are set up (.init2), before
+// .data/.bss are initialised (.init4). It only touches free RAM, so it does
+// not disturb MCUSR (Ata's watchdog-reset check) and takes ~0.3 ms.
+void stack_paint_init(void) __attribute__((naked, used, section(".init3")));
+void stack_paint_init(void) {
+    uint8_t* p = &__heap_start;
+    while (p <= (uint8_t*)RAMEND) {
+        *p++ = STACK_PAINT;
+    }
+}
+
+static uint16_t stack_min_free_bytes(void) {
+    const uint8_t* p = &__heap_start;
+    uint16_t n = 0U;
+    while (p <= (const uint8_t*)RAMEND && *p == STACK_PAINT) {
+        p++;
+        n++;
+    }
+    return n;
+}
+#endif
+
 static void send_status(void) {
     Serial.print(F("{\"type\":\"STATUS\",\"st\":\""));
     Serial.print(fsm_get_state_name(fsm_get_state()));
@@ -827,7 +871,13 @@ static void send_status(void) {
     Serial.print(uart_agent_online(millis()) ? 1 : 0);
     Serial.print(F(",\"eeprom\":\""));
     Serial.print(g_ext_ok ? F("24C04") : F("FAULT"));
+#ifdef __AVR__
+    Serial.print(F("\",\"stack_min_free\":"));
+    Serial.print(stack_min_free_bytes());
+    Serial.println('}');
+#else
     Serial.println(F("\"}"));
+#endif
 }
 
 // Copies exactly OTP_LEN digits that follow "code": (or "otp":)
@@ -861,6 +911,13 @@ static void handle_rx_line(const char* line, uint32_t now_ms) {
         send_status();
         return;
     }
+#if DEBUG_HANG_CMD
+    if (STRCMP_FS(line, "HANG") == 0) {
+        Serial.println(F("{\"type\":\"EVENT\",\"evt\":\"HANG\",\"val\":1}"));
+        Serial.flush();                 // Let the notice leave before freezing
+        for (;;) { }                    // No wdt_reset(): watchdog fires in 1 s
+    }
+#endif
     if (line[0] != '{' || STRSTR_FS(line, "\"cmd\"") == NULL) {
         return;                         // Unknown text: ignored
     }

@@ -120,7 +120,7 @@ g++ -std=c++14 -Wall -Wextra -Ifirmware/project8_secure_lock tools/pc_fsm_tester
 g++ -std=c++14 -Wall -Wextra -DUSE_MOCK_DRIVERS=0 -Itools/pc_driver_tester/fakes -Ifirmware/project8_secure_lock tools/pc_driver_tester/driver_test.cpp firmware/project8_secure_lock/drivers_hw.cpp firmware/project8_secure_lock/fsm.cpp firmware/project8_secure_lock/security_hash.cpp -o tools/pc_driver_tester/driver_test.exe
 .\tools\pc_driver_tester\driver_test.exe
 ```
-17 Aralık'tan beri `config.h` içinde `USE_MOCK_DRIVERS` varsayılan olarak `0`'dır, yani gerçek donanım sürücüleri kullanılır (`proteus/` içindeki `.hex` de böyle derlendi). Mock sürücülerle test etmek için değeri `1` yapın. RAM kullanımı %36'dır (755 / 2048 bayt). Firmware'e yeni sabit metin eklerken düz `"..."` yerine `FS("...")` kullanın, yoksa metin SRAM'e kopyalanır (ayrıntılar `CHANGES.md`, 17 Aralık).
+17 Aralık'tan beri `config.h` içinde `USE_MOCK_DRIVERS` varsayılan olarak `0`'dır, yani gerçek donanım sürücüleri kullanılır (`proteus/` içindeki `.hex` de böyle derlendi). Mock sürücülerle test etmek için değeri `1` yapın. RAM kullanımı %36'dır (755 / 2048 bayt). `STATUS` komutu ayrıca `stack_min_free` alanını döndürür: açılıştan beri stack'in hiç dokunmadığı en az boş RAM (bayt). Firmware'e yeni sabit metin eklerken düz `"..."` yerine `FS("...")` kullanın, yoksa metin SRAM'e kopyalanır (ayrıntılar `CHANGES.md`, 17 Aralık).
 
 ---
 

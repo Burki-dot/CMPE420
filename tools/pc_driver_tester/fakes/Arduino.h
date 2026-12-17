@@ -58,6 +58,7 @@ public:
     void print(unsigned long v) { out += std::to_string(v); }
     template <typename T> void println(T v) { print(v); out += "\r\n"; }
     void println() { out += "\r\n"; }
+    void flush() {}
 };
 extern FakeSerial Serial;
 

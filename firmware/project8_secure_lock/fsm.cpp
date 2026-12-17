@@ -4,6 +4,7 @@
 #include <string.h>
 
 static FsmContext g_fsm;
+static bool       g_wdt_reset_logged = false; // WDT_RESET goes into the log once per boot
 
 // ---- Internal Helper Prototypes --------------------------------------------
 static void transition_to(FsmState next_state, uint32_t now_ms);
@@ -293,6 +294,14 @@ void fsm_update_task(uint32_t now_ms) {
             g_fsm.auth_loaded = true;
 
             eeprom_append_audit(EVT_SYSTEM_BOOT, g_fsm.auth.lockout_tier, uptime_seconds(now_ms));
+
+            // Test T11: record a watchdog reset in the audit log (Ata's safety
+            // module read MCUSR at boot). Only once, even if BOOT runs again
+            // after a SAFE_FAULT recovery.
+            if (!g_wdt_reset_logged && safety_was_wdt_reset()) {
+                g_wdt_reset_logged = true;
+                eeprom_append_audit(EVT_WDT_RESET, 1U, uptime_seconds(now_ms));
+            }
 
             // Anti-Reset Bypass Invariant: resume unfinished lockout across power cycles
             if (g_fsm.auth.lockout_active != 0U) {

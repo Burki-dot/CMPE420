@@ -139,6 +139,7 @@ void uart_clear_pending_decision(void) { s_agent_cmd.type = AGENT_CMD_NONE; }
 bool uart_agent_online(uint32_t) { return s_agent_on; }
 
 void safety_exit_init(void) {}
+bool safety_was_wdt_reset(void) { return false; }
 bool safety_exit_requested(void) {
     bool r = s_exit_req;
     s_exit_req = false;
@@ -161,6 +162,7 @@ static const char* evt_name(uint8_t e) {
         case EVT_HW_RECOVERED:       return "HW_RECOVERED";
         case EVT_EMERGENCY_EXIT:     return "EMERGENCY_EXIT";
         case EVT_AGENT_ONLINE:       return "AI_ONLINE";
+        case EVT_WDT_RESET:          return "WDT_RESET";
         default:                     return "OTHER";
     }
 }

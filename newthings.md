@@ -48,8 +48,8 @@ Gate M2 is **Dec 16** and code freeze is **Dec 18**, so the items at the top of 
 ## 2. Ada: Student 3, drivers and interface
 
 1. ✅ **Done (Dec 17):** `USE_MOCK_DRIVERS` is now `0` in `config.h`, and the new hex in `proteus/` uses the real drivers. The RAM bug is fixed too: 87% → 36% (see `CHANGES.md`).
-2. **Add a `HANG` debug command** to the UART parser (it runs `while(1);`). Put it behind a debug `#define`. Roadmap test T11 needs it to prove the watchdog resets the MCU.
-3. **Add a `WDT_RESET` event code**, so that `DUMP` prints it. It doesn't exist yet: the event list in `interfaces.h` has BOOT but no WDT_RESET. Do this together with Ata's item A3.
+2. ✅ **Done (Dec 17):** `HANG` debug command added behind `#define DEBUG_HANG_CMD 1` (on in the demo hex, so T11 works with one hex; set 0 for a product).
+3. ✅ **Done (Dec 17):** `EVT_WDT_RESET = 0x0F` added. The FSM's `BOOT` state logs it once after a watchdog reset (using Ata's `safety_was_wdt_reset()`), and `DUMP` prints it.
 4. Optional: `TIME <epoch>` is still not implemented. It's in the roadmap, but the assignment doesn't require it.
 5. Write report section 5 and slide 4.
 

@@ -60,7 +60,8 @@ typedef enum : uint8_t {
     EVT_HW_FAULT_I2C       = 0x0B,
     EVT_HW_RECOVERED       = 0x0C,
     EVT_EMERGENCY_EXIT     = 0x0D, // Exit button pressed (fail-safe egress)
-    EVT_AGENT_ONLINE       = 0x0E  // Agent link (re)established
+    EVT_AGENT_ONLINE       = 0x0E, // Agent link (re)established
+    EVT_WDT_RESET          = 0x0F  // Booted after a 1 s watchdog reset (test T11)
 } AuditEventType;
 
 // 8-byte compact EEPROM Audit Record (used by drivers_mock.cpp and the PC FSM
@@ -156,5 +157,7 @@ void safety_wdt_kick(void);
 void safety_exit_init(void);
 // Returns true once per exit-button press (INT0 falling edge), then clears.
 bool safety_exit_requested(void);
+// true if this boot was caused by a watchdog reset (MCUSR.WDRF, read at boot)
+bool safety_was_wdt_reset(void);
 
 #endif // INTERFACES_H
