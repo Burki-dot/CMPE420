@@ -53,7 +53,7 @@ stateDiagram-v2
 
 | Kaynak Durum | Olay / Guard (Koruma Koşulu) | Hedef Durum | Eylem |
 |---|---|---|---|
-| `BOOT` | EEPROM magic + A/B CRC geçerli, `lockout_active == 0` | `IDLE` | Hash & sayaçları yükle, `BOOT` logla |
+| `BOOT` | EEPROM magic + A/B CRC geçerli, `lockout_active == 0` | `IDLE` | Hash & sayaçları yükle, `BOOT` (ve `WDRF` varsa `WDT_RESET`) logla |
 | `BOOT` | EEPROM geçerli, `lockout_active == 1` | `LOCKOUT` | Kalan kilit seviyesini ($k$) yeniden başlat |
 | `BOOT` | I2C NACK veya her iki kopya bozuk | `SAFE_FAULT` | Röle OFF, dahili EEPROM'a hata logla |
 | `IDLE` | Rakam `[0-9]` | `PIN_ENTRY` | `pin_buf[0] = key`, `last_key_ms = press_ms` (`5 ms` çözünürlük) |
@@ -151,7 +151,9 @@ $$R = w_1 \cdot s + w_2 \cdot \text{recent\_fails} + w_3 \cdot \text{off\_hours}
 | `fsm_update_task` | `20 ms` | `~0.45 ms` (`VERIFY_LOCAL` SHA-256 anında `~1.5 ms`) | `%2.3` |
 | `lcd_refresh_task` | `200 ms` | `~1.40 ms` (yalnızca satır değiştiğinde) | `%0.7` |
 | `uart_send_heartbeat` | `1000 ms` | `~0.05 ms` | `<%0.1` |
-| **Toplam Süper Döngü** | — | **Normal tur `~2.35 ms` / Tepe `< 4 ms`** | **`~%8.4`** |
+| **Toplam Süper Döngü** | — | **Normal tur `~2.35 ms` / Tepe `< 4 ms`** | **`~%8.4` (`1.0 s` `WDTO_1S` sınırının `>250x` altında)** |
+
+> **Bellek ve Zamanlama Kanıtı (18 Aralık Proteus Koşusu):** Tüm sabit metinler `FS("...")` ile Flash'ta tutulduğu için toplam statik SRAM tüketimi **`756 / 2048 B (%36)`** seviyesindedir (`STATUS` çıktısında `stack_min_free = 927 B`, tepe stack `365 B`). Tüm 20 pin dolu olduğundan (`A2` debug pini yoktur) zamanlama doğrulaması doğrudan röle osiloskop izi (`PB4` + `COIL_LOW`, `5.0 s` darbe) ve Logic Analyzer (`SDA/SCL` + `MCU_TX`) ile yapılır.
 
 **`millis()` 49.7 Gün Taşma (Wrap-Around) Güvenliği (Savunma Sorusu):**
 Tüm zamanlayıcı kontrolleri işaretsiz 32-bit (`uint32_t`) çıkarma aritmetiği `(now_ms - start_ms) >= period_ms` biçiminde yazılmıştır. Modüler $2^{32}$ aritmetiğinde $t_{\text{now}}$ sayacı `0xFFFFFFFF` $\to$ `0x00000000` noktasından taşsa bile $(t_{\text{now}} - t_{\text{start}}) \bmod 2^{32}$ farkı gerçek geçen milisaniyeyi hatasız verir ($T < 2^{31}\text{ ms} \approx 24.8\text{ gün}$ olduğu sürece hiçbir zamanlayıcı kilitlenmez).
