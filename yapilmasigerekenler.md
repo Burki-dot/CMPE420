@@ -49,5 +49,5 @@ _Last updated: 18 Dec 2026 (late, Ada)_
    - If it passes on your PC: mark T11 as passed in `docs/threat_model_and_safety.md` and `docs/report_student4_sections.md`, add the screenshot to Döngü 2 in `docs/llm_logbook.md`, and note the Proteus watchdog bug and the demo flag there.
    - If it fails the same way Ada's first runs did (no reset, or "Watchdog timer setup sequence timed out"): first check you pulled and Proteus loaded the new hex ("Read total of 21864 bytes" in the Simulation Log). If it still fails, **don't redo the debugging: stop, discard only the edits you made while trying (`git restore firmware/ proteus/`, never `git restore .`; nothing committed or pushed; `git stash pop` if you stashed), delete this step, and tell Ada.** Her T11 run and screenshots already prove the test (she'll send them with `for_Ata_T11.md`). Still do the review and the doc updates.
 
-## Burak (timing)
-- Remove the A2 scope trace from the timing plan, and use the relay trace instead.
+## Burak (timing & report)
+- ✅ **Done (18 Dec, Burak):** Removed the A2 scope trace from the timing plan and replaced it with the relay scope trace (`PB4` + `COIL_LOW`) and Logic Analyzer (`SDA/SCL` + `MCU_TX`). Added ready-to-assemble Report Section 4 + Section 6 math parameter table (`docs/report_student2_sections.md`), vector TEFSM diagram (`docs/tefsm_11states_diagram.svg` + updated `docs/project8_tefsm_11states.drawio`), and finalized Slide 3 & defense notes (`docs/slide3_and_defense_student2.md`). No firmware or Proteus files touched.

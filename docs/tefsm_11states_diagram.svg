@@ -1,0 +1,232 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1320 820" width="1320" height="820" font-family="Segoe UI, Arial, Helvetica, sans-serif">
+  <defs>
+    <marker id="arr-dark" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#334155"/>
+    </marker>
+    <marker id="arr-blue" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563EB"/>
+    </marker>
+    <marker id="arr-green" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#16A34A"/>
+    </marker>
+    <marker id="arr-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#D97706"/>
+    </marker>
+    <marker id="arr-red" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+    </marker>
+    <marker id="arr-purple" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#7C3AED"/>
+    </marker>
+  </defs>
+
+  <!-- White Canvas -->
+  <rect x="0" y="0" width="1320" height="820" fill="#FFFFFF"/>
+
+  <!-- Header -->
+  <text x="36" y="38" font-size="20" font-weight="700" fill="#0F172A">Project 8: 11-State Timed Extended FSM (Moore-Output Cyber-Physical Access Controller)</text>
+  <text x="36" y="60" font-size="12" fill="#475569">Invariants: I1 (Relay=HIGH only in UNLOCKED / EMERGENCY)  |  I3 (Keys flushed in LOCKOUT)  |  I4 (Lockout survives RESET &amp; Exit)  |  I6 (AI Agent can only tighten access)</text>
+
+  <!-- Legend -->
+  <rect x="975" y="16" width="315" height="72" rx="8" fill="#F8FAFC" stroke="#CBD5E1" stroke-dasharray="4 3"/>
+  <rect x="988" y="28" width="138" height="20" rx="4" fill="#DBEAFE" stroke="#2563EB"/>
+  <text x="1057" y="42" font-size="10.5" font-weight="600" text-anchor="middle" fill="#1E3A8A">Core Auth (Relay=OFF)</text>
+  <rect x="1138" y="28" width="138" height="20" rx="4" fill="#DCFCE7" stroke="#16A34A"/>
+  <text x="1207" y="42" font-size="10.5" font-weight="600" text-anchor="middle" fill="#14532D">Relay=ON (Door Open)</text>
+  <rect x="988" y="56" width="138" height="20" rx="4" fill="#F3E8FF" stroke="#7C3AED"/>
+  <text x="1057" y="70" font-size="10.5" font-weight="600" text-anchor="middle" fill="#4C1D95">AI Sentry (+10 Bonus)</text>
+  <rect x="1138" y="56" width="138" height="20" rx="4" fill="#FEE2E2" stroke="#DC2626"/>
+  <text x="1207" y="70" font-size="10.5" font-weight="600" text-anchor="middle" fill="#7F1D1D">Lockout / Fault (OFF)</text>
+
+  <!-- Initial Node -->
+  <circle cx="52" cy="172" r="10" fill="#0F172A"/>
+  <line x1="62" y1="172" x2="108" y2="172" stroke="#334155" stroke-width="2" marker-end="url(#arr-dark)"/>
+
+  <!-- 1. BOOT -->
+  <rect x="110" y="130" width="170" height="84" rx="10" fill="#F1F5F9" stroke="#475569" stroke-width="2"/>
+  <text x="195" y="152" font-size="13" font-weight="700" text-anchor="middle" fill="#0F172A">BOOT</text>
+  <line x1="122" y1="160" x2="268" y2="160" stroke="#CBD5E1"/>
+  <text x="195" y="177" font-size="11" text-anchor="middle" fill="#334155">Load A/B Auth + CRC-8</text>
+  <text x="195" y="193" font-size="11" text-anchor="middle" fill="#334155">Log BOOT (+ WDT_RESET)</text>
+  <text x="195" y="208" font-size="10" font-style="italic" text-anchor="middle" fill="#64748B">Relay = OFF</text>
+
+  <!-- 2. IDLE -->
+  <rect x="390" y="130" width="175" height="84" rx="10" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
+  <text x="477" y="152" font-size="13" font-weight="700" text-anchor="middle" fill="#1E3A8A">IDLE</text>
+  <line x1="402" y1="160" x2="553" y2="160" stroke="#93C5FD"/>
+  <text x="477" y="177" font-size="11" text-anchor="middle" fill="#1E293B">LCD: "LOCKED / READY"</text>
+  <text x="477" y="193" font-size="11" text-anchor="middle" fill="#1E293B">Flush stray key FIFO</text>
+  <text x="477" y="208" font-size="10" font-style="italic" text-anchor="middle" fill="#1D4ED8">Relay = OFF</text>
+
+  <!-- 3. PIN_ENTRY -->
+  <rect x="690" y="130" width="185" height="84" rx="10" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
+  <text x="782" y="152" font-size="13" font-weight="700" text-anchor="middle" fill="#1E3A8A">PIN_ENTRY</text>
+  <line x1="702" y1="160" x2="863" y2="160" stroke="#93C5FD"/>
+  <text x="782" y="177" font-size="11" text-anchor="middle" fill="#1E293B">Mask LCD ("PIN: ****")</text>
+  <text x="782" y="193" font-size="11" text-anchor="middle" fill="#1E293B">Record dt_i (5 ms res)</text>
+  <text x="782" y="208" font-size="10" font-style="italic" text-anchor="middle" fill="#1D4ED8">Relay = OFF</text>
+
+  <!-- 4. VERIFY_LOCAL -->
+  <rect x="690" y="310" width="185" height="92" rx="10" fill="#DBEAFE" stroke="#2563EB" stroke-width="2"/>
+  <text x="782" y="332" font-size="13" font-weight="700" text-anchor="middle" fill="#1E3A8A">VERIFY_LOCAL</text>
+  <line x1="702" y1="340" x2="863" y2="340" stroke="#93C5FD"/>
+  <text x="782" y="357" font-size="11" text-anchor="middle" fill="#1E293B">Salted SHA-256 (128-bit)</text>
+  <text x="782" y="373" font-size="11" text-anchor="middle" fill="#1E293B">16-B XOR-OR Const-Time</text>
+  <text x="782" y="389" font-size="10.5" font-weight="600" text-anchor="middle" fill="#1D4ED8">Scrub PIN from SRAM (I5)</text>
+
+  <!-- 5. DENIED -->
+  <rect x="390" y="314" width="175" height="84" rx="10" fill="#FEF3C7" stroke="#D97706" stroke-width="2"/>
+  <text x="477" y="336" font-size="13" font-weight="700" text-anchor="middle" fill="#92400E">DENIED</text>
+  <line x1="402" y1="344" x2="553" y2="344" stroke="#FCD34D"/>
+  <text x="477" y="361" font-size="11" text-anchor="middle" fill="#1E293B">LCD: "Attempt n of 3"</text>
+  <text x="477" y="377" font-size="11" text-anchor="middle" fill="#1E293B">300 ms Warning Beep</text>
+  <text x="477" y="392" font-size="10" font-style="italic" text-anchor="middle" fill="#B45309">Relay = OFF (1.8 s)</text>
+
+  <!-- 6. LOCKOUT -->
+  <rect x="105" y="465" width="205" height="100" rx="10" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+  <text x="207" y="487" font-size="13" font-weight="700" text-anchor="middle" fill="#991B1B">LOCKOUT</text>
+  <line x1="117" y1="495" x2="298" y2="495" stroke="#FCA5A5"/>
+  <text x="207" y="512" font-size="11" font-weight="600" text-anchor="middle" fill="#7F1D1D">T(k) = min(30 * 2^(k-1), 900) s</text>
+  <text x="207" y="528" font-size="11" text-anchor="middle" fill="#1E293B">Persist lockout_active = 1</text>
+  <text x="207" y="544" font-size="11" text-anchor="middle" fill="#1E293B">Flush all keys (I3)</text>
+  <text x="207" y="559" font-size="10" font-style="italic" text-anchor="middle" fill="#B91C1C">Relay = OFF</text>
+
+  <!-- 7. AGENT_WAIT -->
+  <rect x="995" y="310" width="205" height="92" rx="10" fill="#F3E8FF" stroke="#7C3AED" stroke-width="2"/>
+  <text x="1097" y="332" font-size="13" font-weight="700" text-anchor="middle" fill="#5B21B6">AGENT_WAIT (+10 Bonus)</text>
+  <line x1="1007" y1="340" x2="1188" y2="340" stroke="#D8B4FE"/>
+  <text x="1097" y="357" font-size="11" text-anchor="middle" fill="#1E293B">TX: AUTH_REQ {dt_ms}</text>
+  <text x="1097" y="373" font-size="11" text-anchor="middle" fill="#1E293B">1.5 s objection window</text>
+  <text x="1097" y="389" font-size="10" font-style="italic" text-anchor="middle" fill="#6D28D9">Relay = OFF</text>
+
+  <!-- 8. OTP_ENTRY -->
+  <rect x="995" y="485" width="205" height="92" rx="10" fill="#F3E8FF" stroke="#7C3AED" stroke-width="2"/>
+  <text x="1097" y="507" font-size="13" font-weight="700" text-anchor="middle" fill="#5B21B6">OTP_ENTRY (+10 Bonus)</text>
+  <line x1="1007" y1="515" x2="1188" y2="515" stroke="#D8B4FE"/>
+  <text x="1097" y="532" font-size="11" text-anchor="middle" fill="#1E293B">4-Digit Dynamic CSPRNG OTP</text>
+  <text x="1097" y="548" font-size="11" text-anchor="middle" fill="#1E293B">20 s Timeout | Const-Time Eq</text>
+  <text x="1097" y="564" font-size="10" font-style="italic" text-anchor="middle" fill="#6D28D9">Relay = OFF</text>
+
+  <!-- 9. UNLOCKED -->
+  <rect x="685" y="535" width="195" height="92" rx="10" fill="#DCFCE7" stroke="#16A34A" stroke-width="2.5"/>
+  <text x="782" y="557" font-size="13" font-weight="700" text-anchor="middle" fill="#14532D">UNLOCKED</text>
+  <line x1="697" y1="565" x2="868" y2="565" stroke="#86EFAC"/>
+  <text x="782" y="582" font-size="11.5" font-weight="700" text-anchor="middle" fill="#15803D">Relay = ON (5.0 s, +4.41 V)</text>
+  <text x="782" y="598" font-size="11" text-anchor="middle" fill="#1E293B">Hard driver cutoff @ 5.1 s (I2)</text>
+  <text x="782" y="614" font-size="10.5" text-anchor="middle" fill="#166534">Reset fails = 0, tier = 0</text>
+
+  <!-- 10. SAFE_FAULT -->
+  <rect x="105" y="690" width="215" height="96" rx="10" fill="#FEE2E2" stroke="#DC2626" stroke-width="2"/>
+  <text x="212" y="712" font-size="13" font-weight="700" text-anchor="middle" fill="#991B1B">SAFE_FAULT</text>
+  <line x1="117" y1="720" x2="308" y2="720" stroke="#FCA5A5"/>
+  <text x="212" y="737" font-size="11" text-anchor="middle" fill="#1E293B">I2C_CUT (SCL) / 24C04 Fault</text>
+  <text x="212" y="753" font-size="11" text-anchor="middle" fill="#1E293B">Log to internal AVR EEPROM</text>
+  <text x="212" y="769" font-size="10.5" font-weight="600" text-anchor="middle" fill="#B91C1C">Relay = OFF | Probe every 1 s</text>
+
+  <!-- 11. EMERGENCY -->
+  <rect x="465" y="690" width="225" height="96" rx="10" fill="#DCFCE7" stroke="#16A34A" stroke-width="2.5"/>
+  <text x="577" y="712" font-size="13" font-weight="700" text-anchor="middle" fill="#14532D">EMERGENCY (D2 / INT0)</text>
+  <line x1="477" y1="720" x2="678" y2="720" stroke="#86EFAC"/>
+  <text x="577" y="737" font-size="11.5" font-weight="700" text-anchor="middle" fill="#15803D">Relay = ON (10.0 s Egress)</text>
+  <text x="577" y="753" font-size="11" text-anchor="middle" fill="#1E293B">Re-arms relay timer each tick</text>
+  <text x="577" y="769" font-size="10.5" text-anchor="middle" fill="#166534">Preserves active lockout (I4)</text>
+
+  <!-- Global Supervisory Callout Box -->
+  <rect x="740" y="695" width="545" height="86" rx="8" fill="#FFFBEB" stroke="#F59E0B" stroke-width="1.5"/>
+  <text x="756" y="717" font-size="12" font-weight="700" fill="#92400E">Global Supervisory Preemption Guards (evaluated every 20 ms tick):</text>
+  <text x="756" y="738" font-size="11" fill="#1E293B">1. INT0 Exit Button (D2) from ANY state != BOOT  --&gt;  EMERGENCY (logs EMERGENCY_EXIT)</text>
+  <text x="756" y="758" font-size="11" fill="#1E293B">2. !eeprom_is_healthy() from ANY state != {BOOT, EMERGENCY}  --&gt;  SAFE_FAULT (Relay OFF)</text>
+  <text x="756" y="774" font-size="10.5" fill="#78350F">3. 1.0 s Hardware Watchdog (WDTO_1S) resets hung MCU --&gt; BOOT logs WDT_RESET</text>
+
+  <!-- ==================== DIRECTED TRANSITION EDGES ==================== -->
+  <!-- BOOT -> IDLE -->
+  <line x1="280" y1="165" x2="388" y2="165" stroke="#334155" stroke-width="1.8" marker-end="url(#arr-dark)"/>
+  <text x="334" y="148" font-size="10" text-anchor="middle" fill="#334155">CRC OK &amp;</text>
+  <text x="334" y="160" font-size="10" text-anchor="middle" fill="#334155">lockout == 0</text>
+
+  <!-- BOOT -> LOCKOUT -->
+  <line x1="195" y1="214" x2="195" y2="463" stroke="#DC2626" stroke-width="1.8" marker-end="url(#arr-red)"/>
+  <text x="188" y="335" font-size="10" font-weight="600" text-anchor="end" fill="#B91C1C">lockout_active == 1</text>
+  <text x="188" y="348" font-size="10" text-anchor="end" fill="#B91C1C">(Anti-Reset I4)</text>
+
+  <!-- IDLE -> PIN_ENTRY -->
+  <line x1="565" y1="156" x2="688" y2="156" stroke="#2563EB" stroke-width="1.8" marker-end="url(#arr-blue)"/>
+  <text x="627" y="149" font-size="10" text-anchor="middle" fill="#1D4ED8">Digit [0-9] (len=1)</text>
+
+  <!-- PIN_ENTRY -> IDLE ('*') -->
+  <line x1="690" y1="190" x2="567" y2="190" stroke="#475569" stroke-width="1.5" stroke-dasharray="5 3" marker-end="url(#arr-dark)"/>
+  <text x="627" y="204" font-size="10" text-anchor="middle" fill="#475569">Key '*' (Scrub RAM)</text>
+
+  <!-- PIN_ENTRY self-loop -->
+  <path d="M 745 130 L 745 96 L 825 96 L 825 128" fill="none" stroke="#2563EB" stroke-width="1.6" marker-end="url(#arr-blue)"/>
+  <text x="785" y="90" font-size="10" text-anchor="middle" fill="#1D4ED8">Digit [0-9] (len &lt; 6, record dt_i)</text>
+
+  <!-- PIN_ENTRY -> DENIED (timeout / short) -->
+  <path d="M 720 214 L 720 258 L 515 258 L 515 312" fill="none" stroke="#D97706" stroke-width="1.6" marker-end="url(#arr-amber)"/>
+  <text x="618" y="252" font-size="10" text-anchor="middle" fill="#B45309">Idle &gt;= 10 s  OR  ('#' &amp; len &lt; 4)</text>
+
+  <!-- PIN_ENTRY -> VERIFY_LOCAL -->
+  <line x1="782" y1="214" x2="782" y2="308" stroke="#2563EB" stroke-width="2" marker-end="url(#arr-blue)"/>
+  <text x="790" y="276" font-size="10.5" font-weight="600" fill="#1D4ED8">Key '#' [4 &lt;= len &lt;= 6]</text>
+
+  <!-- VERIFY_LOCAL -> DENIED -->
+  <line x1="690" y1="356" x2="567" y2="356" stroke="#D97706" stroke-width="1.8" marker-end="url(#arr-amber)"/>
+  <text x="628" y="348" font-size="10" text-anchor="middle" fill="#B45309">Mismatch [fails+1 &lt; 3]</text>
+
+  <!-- DENIED -> IDLE -->
+  <line x1="477" y1="314" x2="477" y2="216" stroke="#334155" stroke-width="1.6" marker-end="url(#arr-dark)"/>
+  <text x="470" y="268" font-size="10" text-anchor="end" fill="#334155">t &gt;= 1.8 s</text>
+
+  <!-- VERIFY_LOCAL -> LOCKOUT (3rd wrong PIN) -->
+  <path d="M 730 402 L 730 492 L 312 492" fill="none" stroke="#DC2626" stroke-width="1.8" marker-end="url(#arr-red)"/>
+  <text x="530" y="485" font-size="10" font-weight="600" text-anchor="middle" fill="#B91C1C">Mismatch [fails+1 == 3] --&gt; tier++, persist</text>
+
+  <!-- VERIFY_LOCAL -> UNLOCKED (Agent Offline) -->
+  <line x1="782" y1="402" x2="782" y2="533" stroke="#16A34A" stroke-width="2" marker-end="url(#arr-green)"/>
+  <text x="790" y="458" font-size="10" font-weight="600" fill="#15803D">Match &amp; !agent_online</text>
+  <text x="790" y="471" font-size="9.5" fill="#15803D">(Standalone Base Rules)</text>
+
+  <!-- VERIFY_LOCAL -> AGENT_WAIT -->
+  <line x1="875" y1="356" x2="993" y2="356" stroke="#7C3AED" stroke-width="1.8" marker-end="url(#arr-purple)"/>
+  <text x="934" y="346" font-size="10" font-weight="600" text-anchor="middle" fill="#6D28D9">Match &amp; online</text>
+  <text x="934" y="370" font-size="9.5" text-anchor="middle" fill="#6D28D9">TX AUTH_REQ</text>
+
+  <!-- AGENT_WAIT -> UNLOCKED -->
+  <path d="M 1030 402 L 1030 450 L 845 450 L 845 533" fill="none" stroke="#16A34A" stroke-width="1.8" marker-end="url(#arr-green)"/>
+  <text x="938" y="443" font-size="10" font-weight="600" text-anchor="middle" fill="#15803D">ALLOW or 1.5 s silent</text>
+
+  <!-- AGENT_WAIT -> OTP_ENTRY -->
+  <line x1="1097" y1="402" x2="1097" y2="483" stroke="#7C3AED" stroke-width="1.8" marker-end="url(#arr-purple)"/>
+  <text x="1105" y="446" font-size="10" font-weight="600" fill="#6D28D9">cmd == OTP</text>
+
+  <!-- AGENT_WAIT -> LOCKOUT -->
+  <path d="M 1200 356 L 1265 356 L 1265 655 L 250 655 L 250 567" fill="none" stroke="#DC2626" stroke-width="1.6" marker-end="url(#arr-red)"/>
+  <text x="1080" y="648" font-size="10" font-weight="600" text-anchor="middle" fill="#B91C1C">cmd == LOCKOUT (tier++, max(formula, sec) &lt;= 900 s)</text>
+
+  <!-- OTP_ENTRY -> UNLOCKED -->
+  <line x1="995" y1="562" x2="882" y2="562" stroke="#16A34A" stroke-width="2" marker-end="url(#arr-green)"/>
+  <text x="938" y="555" font-size="10" font-weight="600" text-anchor="middle" fill="#15803D">'#' &amp; OTP Match</text>
+
+  <!-- OTP_ENTRY -> DENIED / LOCKOUT -->
+  <path d="M 995 515 L 445 515 L 445 400" fill="none" stroke="#D97706" stroke-width="1.6" marker-end="url(#arr-amber)"/>
+  <text x="580" y="510" font-size="10" text-anchor="middle" fill="#B45309">Wrong OTP / 20 s Timeout (fails++ --&gt; DENIED or LOCKOUT)</text>
+
+  <!-- UNLOCKED -> IDLE -->
+  <path d="M 685 585 L 352 585 L 352 195 L 388 195" fill="none" stroke="#16A34A" stroke-width="2" marker-end="url(#arr-green)"/>
+  <text x="520" y="578" font-size="10.5" font-weight="600" text-anchor="middle" fill="#15803D">t &gt;= 5.0 s (Relay OFF)</text>
+
+  <!-- LOCKOUT -> IDLE -->
+  <path d="M 270 465 L 270 285 L 415 285 L 415 216" fill="none" stroke="#334155" stroke-width="1.6" marker-end="url(#arr-dark)"/>
+  <text x="335" y="278" font-size="10" text-anchor="middle" fill="#334155">t &gt;= T_lock(k) (lockout=0)</text>
+
+  <!-- SAFE_FAULT -> BOOT -->
+  <path d="M 105 738 L 48 738 L 48 198 L 108 198" fill="none" stroke="#475569" stroke-width="1.6" stroke-dasharray="5 3" marker-end="url(#arr-dark)"/>
+  <text x="56" y="615" font-size="10" fill="#475569">I2C Recovered (1 s probe)</text>
+
+  <!-- EMERGENCY -> LOCKOUT / IDLE -->
+  <path d="M 465 730 L 285 730 L 285 567" fill="none" stroke="#DC2626" stroke-width="1.6" marker-end="url(#arr-red)"/>
+  <text x="375" y="723" font-size="10" text-anchor="middle" fill="#B91C1C">10 s &amp; lockout == 1</text>
+
+  <path d="M 577 690 L 577 625 L 332 625 L 332 210 L 388 210" fill="none" stroke="#16A34A" stroke-width="1.6" marker-end="url(#arr-green)"/>
+  <text x="465" y="619" font-size="10" text-anchor="middle" fill="#15803D">10 s &amp; lockout == 0</text>
+</svg>

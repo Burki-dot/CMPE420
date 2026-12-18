@@ -1,5 +1,13 @@
 # CHANGES
 
+## 2026-12-18: Student 2 final report sections, vector TEFSM figure & Slide 3 (Burak, Student 2)
+
+**Author:** Burak (Student 2: Core Algorithm & FSM Engineer). **Files:** `docs/` only (no firmware, hex, Python, or Proteus files touched).
+
+- **`docs/report_student2_sections.md`:** Ready-to-assemble **Section 4 (~2 pages: 11-state Moore TEFSM architecture, full transition table incl. `WDT_RESET` & `I2C_CUT` on `SCL`, 5 math models, and superloop timing budget verified via the relay trace `PB4`/`COIL_LOW` & Logic Analyzer with `A2` removed)** plus **Section 6 parameter summary table** (`DEFAULT_ENROLL_SAMPLES = 5`, `36%` SRAM / `stack_min_free = 927 B`) for **Ata** to merge into `report.pdf`.
+- **`docs/tefsm_11states_diagram.svg` & `docs/project8_tefsm_11states.drawio`:** High-resolution vector SVG figure (ready to drop directly into `report.pdf` and Slide 3) and updated draw.io source matching the frozen Dec 18 firmware.
+- **`docs/slide3_and_defense_student2.md` & `docs/fsm_and_math_model.md`:** Synced with `1.0 s` `WDTO_1S`, `756 B` (`36%`) SRAM, `927 B` free stack, and live Proteus lockout/recovery observations.
+
 ## 2026-12-18: Proteus evidence session, T11 passed, no project files changed (Ada, Student 3)
 
 **Author:** Ada (Student 3). **Files changed in git:** none by this session itself (the cleanup below and the README fix are separate entries). **Affects:** Ilay (Proteus project), Ata (T11 status, report), Burak (FYI on FSM behaviour).
