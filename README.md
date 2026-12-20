@@ -490,6 +490,8 @@ AI usage rules for the team: [`docs/llm_usage_rules.md`](docs/llm_usage_rules.md
 
 ## 15. How to build and run
 
+Full step-by-step setup and demo check for each presenter's PC: [TEAM_SETUP_AGENT.md](TEAM_SETUP_AGENT.md)
+
 ### 15.1 Prerequisites
 - **Proteus 8.13 or newer** (the `.pdsprj` was saved with 8.13; older versions may not open it). All parts are standard library models (ATMEGA328P, KEYPAD-PHONE, LM016L, M24C04, RELAY, BC547, 1N4007, COMPIM); no custom models or extra libraries are needed.
 - **Arduino IDE 2.x** with *Arduino AVR Boards* (LiquidCrystal, Wire, EEPROM are built in)
