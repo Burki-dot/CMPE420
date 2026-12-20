@@ -1,6 +1,6 @@
 # Tehdit Modeli, Güvenlik Değişmezleri ve Hata Enjeksiyon Test Planı (Student 4 — Ata)
 
-Bu doküman, teknik rapordaki **Bölüm 1 (Giriş ve Tehdit Modeli)** ve **Bölüm 7 (Güvenlik Değişmezleri ve Test Sonuçları — 15 Puan)** için güncel kaynak dokümandır (`newthings.md` ve `proteus/README.md` 16 Aralık güncellemeleriyle hizalanmıştır).
+Bu doküman, teknik rapordaki **Bölüm 1 (Giriş ve Tehdit Modeli)** ve **Bölüm 7 (Güvenlik Değişmezleri ve Test Sonuçları — 15 Puan)** için güncel kaynak dokümandır (`proteus/README.md` 16–20 Aralık güncellemeleriyle hizalanmıştır).
 
 ---
 
@@ -34,7 +34,7 @@ Sistem fiziksel bir kapı kilidi denetleyicisi (`ATmega328P`) ve gözetleyici bi
 
 ## 3. Güncellenmiş Hata Enjeksiyon ve Doğrulama Test Planı (`T1–T14`)
 
-> **Kapsam Notu (`newthings.md` & `proteus/README.md`):**
+> **Kapsam Notu (`proteus/README.md`):**
 > - **T9 (Reed switch / Forced door)** kapsamdan çıkarılmıştır (paralel LCD + 4x3 keypad + INT0 exit tüm 20 Uno pinini kullandığından reed switch yoktur).
 > - **A2 debug pini** çıkarılmıştır; röle açma süresi ve bobin sönümleme dalgası osiloskopla doğrudan `PIN_DOOR_RELAY` (`PB4`) ve `COIL_LOW` üzerinden ölçülür.
 > - **T7** hata anahtarı Proteus şemasında **`I2C_CUT`** adıyla **`SCL` hattı** üzerindedir.
@@ -49,7 +49,7 @@ Sistem fiziksel bir kapı kilidi denetleyicisi (`ATmega328P`) ve gözetleyici bi
 | **T6** | Log yazımı ortasında yarım kalan kayıt (torn write) | Bozuk kayıt `[CRC ERR]` ile atlanır; son geçerli `seq`'ten devam eder | I7 | **Geçti** (`driver_test.exe` 47/47 içinde `-- Torn write` `[PASS]`) | Simülatörde doğrulandı (5 ms I2C yazma ortası simülasyonu) |
 | **T7** | Proteus'ta `I2C_CUT` (SCL) anahtarını açma ve kapatma | Açılınca `FAULT: I2C/MEM` (`FSM_SAFE_FAULT`), röle kapalı, log dahili EEPROM'a geçer; kapanınca toparlanır (**Canlı Demo**) | I1 | Geçti (`pc_fsm_sim` + `driver_test`) | **Geçti** (Proteus: `I2C_CUT` açık → `FAULT: I2C/MEM`, `HW_FAULT_I2C`, `0.00 V`; kapalı → `EEPROM_RECOVERED` + `LOCKED / READY`) |
 | **T8** | Bir tuşu `6 s` basılı tutma | Tek basım sayılır (tekrar etmez); `5 s` sonunda `KEY_STUCK` olayı gönderilir | — | Geçti (`driver_test`) | **Geçti** (Proteus: `evt=KEY_STUCK val=53`, bırakınca `KEY_RELEASED val=0`, tek basım) |
-| ~~**T9**~~ | ~~Reed switch açılması~~ | **Çıkarıldı** (`newthings.md` Bölüm 0 — 20 pin dolu, BOM'da yok) | — | N/A | N/A |
+| ~~**T9**~~ | ~~Reed switch açılması~~ | **Çıkarıldı** (20 Uno pini dolu, BOM'da yok) | — | N/A | N/A |
 | **T10** | `D2 (INT0)` acil çıkış butonuna basma | Anında `10 s` `EMERGENCY EXIT` açılışı, `EMERGENCY_EXIT` logu; aktif kilit varsa süre sonunda kilit devam eder | I1, I4 | Geçti (`pc_fsm_sim`) | **Geçti** (Proteus: `EMERGENCY EXIT / Door Open: 2s`, `+4.41 V`, sonra `LOCKOUT_SEC val=30` ile kilide dönüş) |
 | **T11** | Debug `HANG` komutu (`while(1);`) | `WDTO_1S` (1 s) Watchdog MCU'yu sıfırlar; `MCUSR` `WDRF` okunur ve `WDT_RESET` loglanır | — | `safety.cpp` + `HANG` + `EVT_WDT_RESET` eklendi | **Geçti** (Proteus, 18 Aralık, `PROTEUS_WDT_DEMO 1` hex: `HANG` sonrası Simulation Log "[AVR WATCHDOG] Timer expired", yeni `BOOT`, `WDT_RESET`; `DUMP` `BOOT` → `WDT_RESET` ile bitiyor. Görseller: `docs/figures/t11/`) |
 | **T12** | UART üzerinden 200 çöp byte / aşırı uzun satır gönderme | Parser satırı düşürür; MCU çökmez, taşma olmaz, sonraki `STATUS` yanıt verir | — | **Geçti** (`driver_test.exe` `[PASS] 200 junk bytes are dropped; STATUS still answers`) | Simülatörde doğrulandı |

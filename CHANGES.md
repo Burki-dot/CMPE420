@@ -24,8 +24,6 @@
 - **`docs/figures/student1/`:** F1, F2a/F2b, F3, F4/F4b, F5, F7, F9.
 - **`proteus/README.md`:** the old checklist at the top said the Virtual Terminal sits on TX/RX, the cut switch is on SDA and COMPIM uses COM1; all three were wrong and are replaced by the real setup. The "I2C Debugger: not in the saved schematic" line was also wrong: the saved file has one at the far left, connected by the `SDA`/`SCL` net labels (visible in F1 on 16 Dec and in the 18 Dec scope screenshots). Added a note on how F3 was taken (copy of the design, 100 mH added to the coil).
 - **F3 (20 Dec):** flyback with/without diode, taken on a copy of the design with 100 mH in series with the relay coil, because Proteus's `RELAY` model has no inductance. The submitted `.pdsprj` is unchanged. Files in `docs/figures/student1/F3_*.jpg`.
-- **`ilay.md`:** everything Student 1 did, 15–20 Dec.
-- **`yapilmasigerekenler.md`:** Student 1 list updated. Only F6/F8 (from Ada) remain.
 
 ## 2026-12-18: Student 2 final report sections, vector TEFSM figure & Slide 3 (Burak, Student 2)
 
@@ -59,7 +57,6 @@
 
 ### Doc fixes in this entry
 - `proteus/README.md` (Ilay's): the line "I2C Debugger on SDA/SCL" was wrong; the saved schematic has none. Now says so, and how it was used temporarily. Also a note about the autosave folder.
-- `yapilmasigerekenler.md`: a notices section for Ilay, Ata and Burak, and the Dec 18 items ticked.
 - `.gitignore`: `Project Backups/`.
 
 ### Where the evidence is
@@ -92,7 +89,7 @@ What I tried first and dropped:
 - **Defense line:** "Proteus 8 disables the AVR watchdog on its first kick, a known simulator bug. So in the simulation we arm it only for the hang test; on hardware it supervises the loop."
 - **Cost:** RAM 756 B (36%), flash 21864 B (67%), no warnings in project files. New hex in `proteus/`.
 
-**Ata:** please review, since `safety.cpp` is your module, and run T11 on your PC (see `yapilmasigerekenler.md`).
+**Ata:** please review, since `safety.cpp` is your module, and run T11 on your PC.
 
 ---
 ## 2026-12-17: `HANG` debug command and `WDT_RESET` audit event for test T11 (Ada, Student 3)
@@ -178,7 +175,7 @@ In Proteus, run a right PIN, a wrong PIN, a lockout, an OTP (with the agent) and
 
 **Author:** Ada (Student 3: Peripherals & Interface)
 
-This fixes the urgent RAM bug from `yapilmasigerekenler.md`. The real-driver build used **1789 / 2048 bytes of RAM (87%)**, and the board crashed after any PIN check. The SHA-256 code needs stack space, and only 259 bytes were left.
+This fixes the urgent RAM bug found during Proteus testing on 16 Dec. The real-driver build used **1789 / 2048 bytes of RAM (87%)**, and the board crashed after any PIN check. The SHA-256 code needs stack space, and only 259 bytes were left.
 
 **Cause:** about 1 KB of fixed text (LCD lines, state and event names, JSON keywords, `snprintf` formats). On AVR, every `"..."` is copied from flash into SRAM at boot.
 

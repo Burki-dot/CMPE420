@@ -25,12 +25,12 @@ Bu doküman, [llm_usage_rules.md](../docs/llm_usage_rules.md) uyarınca raporda 
 
 ## Döngü 2 — Watchdog Süresi (`2 s` vs `1 s`) ve `MCUSR` Sıfırlama Hatası + SRAM %87 Taşma Riski
 
-- **Kaynak:** [project8_secure_lock.ino](../firmware/project8_secure_lock/project8_secure_lock.ino), [yapilmasigerekenler.md](../yapilmasigerekenler.md), [safety.cpp](../firmware/project8_secure_lock/safety.cpp)
+- **Kaynak:** [project8_secure_lock.ino](../firmware/project8_secure_lock/project8_secure_lock.ino), [CHANGES.md](../CHANGES.md), [safety.cpp](../firmware/project8_secure_lock/safety.cpp)
 - **Başlangıç Prompt / İlk Kod:**
   > *"ATmega328P için `avr/wdt.h` ile watchdog başlatma ve INT0 acil çıkış kesmesi yaz."*
 - **Yakalanan Buglar:**
   1. **Reset nedeni kaybı & reset döngüsü riski:** `safety_wdt_init()` fonksiyonu `MCUSR &= ~(1U << WDRF)` yapmadan önce `MCUSR` değerini okumuyordu (dolayısıyla boot'ta `WDT_RESET` tespit edilemiyordu) ve `drivers_init()` öncesinde `wdt_disable()` çağrılmıyordu. Ayrıca spec `1 s` (`WDTO_1S`) isterken `WDTO_2S` seçilmişti.
-  2. **ATmega328P 2 KB SRAM baskısı (Proteus bulgusu, 16 Aralık):** `yapilmasigerekenler.md` kaydına göre derleme sonrası SRAM kullanımı **%87** seviyesine çıktı ve Proteus'ta PIN doğrulamasından sonra MCU çöktü.
+  2. **ATmega328P 2 KB SRAM baskısı (Proteus bulgusu, 16 Aralık):** Derleme sonrası SRAM kullanımı **%87** seviyesine çıktı ve Proteus'ta PIN doğrulamasından sonra MCU çöktü.
 - **Mimari Düzeltme:**
   - Watchdog ve `INT0` kodu [safety.h](../firmware/project8_secure_lock/safety.h) / [safety.cpp](../firmware/project8_secure_lock/safety.cpp) modülüne alındı; `setup()` en başında `safety_boot_capture()` ile `MCUSR` okunup `wdt_disable()` yapılıyor, `safety_wdt_init()` ise `WDTO_1S` kurup UART'a `WDT_RESET` bildiriyor.
   - SRAM sorunu Ada tarafından iki adımda çözüldü: ayrıntılar **Döngü 3**'te (%87 → %42 → %36).

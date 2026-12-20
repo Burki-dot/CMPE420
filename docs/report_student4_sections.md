@@ -75,7 +75,7 @@ Birim/PC doğrulamalarında `pc_fsm_sim.exe --selftest` (**30/30**), `driver_tes
 | **T6** | Yazma ortası güç kesintisi (torn write) | **Geçti** | `driver_test.exe` (`47/47`, `-- Torn write [PASS]`) |
 | **T7** | `I2C_CUT` (SCL) aç / kapa | **Geçti** | Açık: `FAULT: I2C/MEM`, `HW_FAULT_I2C`; kapalı: `EEPROM_RECOVERED` |
 | **T8** | Tuşa `6 s` basılı tutma | **Geçti** | Tek basım, `evt=KEY_STUCK val=53` → `KEY_RELEASED val=0` |
-| ~~**T9**~~ | ~~Reed switch~~ | **Çıkarıldı** | 20 Uno pini dolu; assignment BOM'da yok (`newthings.md`) |
+| ~~**T9**~~ | ~~Reed switch~~ | **Çıkarıldı** | 20 Uno pini dolu; assignment BOM'da yok (`proteus/README.md`) |
 | **T10** | Kilitte `D2 (INT0)` acil çıkış | **Geçti** | `EMERGENCY EXIT`, `+4.41 V`, süre sonunda `LOCKOUT_SEC val=30` dönüşü |
 | **T11** | `HANG` (`WDTO_1S` + `WDT_RESET`) | **Geçti** | `HANG` → "[AVR WATCHDOG] Timer expired" → yeni `BOOT` + `WDT_RESET`; `DUMP` `#19 BOOT`, `#20 WDT_RESET det=1` (`docs/figures/t11/`) |
 | **T12** | UART'ta 200 çöp byte | **Geçti** | `driver_test.exe` (`200 junk bytes dropped; STATUS still answers`) |
