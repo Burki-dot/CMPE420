@@ -15,7 +15,7 @@ _Last updated: 18 Dec 2026 (late, Ada)_
 4. ✅ (20 Dec) `proteus/README.md` cleaned up: the old checklist was wrong (VT on TX only, cut switch on SCL, COMPIM on CNCA0), and the saved schematic **does** have an I2C debugger (far left, net labels).
 5. ✅ Figures F1, F2a/F2b, F4/F4b, F5, F7 (T11 DUMP) and F9 are in `docs/figures/student1/`.
 6. ✅ (20 Dec) F3 taken on a copy of the design with 100 mH added to the relay coil (Proteus's relay has no inductance). The submitted `.pdsprj` is unchanged. Files in `docs/figures/student1/F3_*.jpg`.
-7. **Still to do:** get F6 (I2C debugger page write) and F8 (`FAULT: I2C/MEM`) from Ada, who captured both on 18 Dec.
+7. **Still to do:** get F6 (I2C debugger page write) from Ada, who captured it on 18 Dec. ✅ F8 (`FAULT: I2C/MEM`) captured on 20 Dec.
 
 ## Ada and Burak (firmware)
 1. ✅ **Done (17 Dec): RAM 87% → 42% → 36%.**

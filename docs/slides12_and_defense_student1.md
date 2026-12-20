@@ -1,6 +1,6 @@
 # Slides 1–2, 70-second talk and defense answers — Student 1 (Ilay)
 
-Slide files: `slides_1_2_student1.pptx` / `.pdf` in the project files folder (`423/student1_final/`). Merge them into the team's `slides.pdf` as slides 1 and 2.
+Slide files: `slides_1_2_student1.pptx` / `.pdf` in this folder (`docs/`). Merge them into the team's `slides.pdf` as slides 1 and 2.
 
 ## 70-second talk (about 170 words)
 

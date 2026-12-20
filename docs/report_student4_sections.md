@@ -77,7 +77,7 @@ Birim/PC doğrulamalarında `pc_fsm_sim.exe --selftest` (**30/30**), `driver_tes
 | **T8** | Tuşa `6 s` basılı tutma | **Geçti** | Tek basım, `evt=KEY_STUCK val=53` → `KEY_RELEASED val=0` |
 | ~~**T9**~~ | ~~Reed switch~~ | **Çıkarıldı** | 20 Uno pini dolu; assignment BOM'da yok (`newthings.md`) |
 | **T10** | Kilitte `D2 (INT0)` acil çıkış | **Geçti** | `EMERGENCY EXIT`, `+4.41 V`, süre sonunda `LOCKOUT_SEC val=30` dönüşü |
-| **T11** | `HANG` (`WDTO_1S` + `WDT_RESET`) | **Bekliyor** | Kod hazır (`safety.cpp` + `HANG`); Proteus canlı doğrulaması yapılacak |
+| **T11** | `HANG` (`WDTO_1S` + `WDT_RESET`) | **Geçti** | `HANG` → "[AVR WATCHDOG] Timer expired" → yeni `BOOT` + `WDT_RESET`; `DUMP` `#19 BOOT`, `#20 WDT_RESET det=1` (`docs/figures/t11/`) |
 | **T12** | UART'ta 200 çöp byte | **Geçti** | `driver_test.exe` (`200 junk bytes dropped; STATUS still answers`) |
 | **T13** | Düzensiz ritim → `OTP` (`5402#` / `1245#`) | **Geçti** | `CADENCE ALERT!`, yanlış OTP `OTP_FAIL` (kilit yok), doğru OTP `OTP_PASS` + `+4.41 V` |
 | **T14** | Ajan kapatma (`Ctrl+C`) | **Geçti** | `AGENT_OFFLINE` sonrası `1234#` ile `ACCESS GRANTED` + `+4.41 V` |
@@ -88,7 +88,7 @@ Birim/PC doğrulamalarında `pc_fsm_sim.exe --selftest` (**30/30**), `driver_tes
 
 ## Section 8. LLM Engineering Logbook (~1 page)
 
-> Ayrıntılı tam kayıtlar [docs/llm_logbook.md](file:///C:/Users/atamt/OneDrive/Masaüstü/Random/School/Study%20Antigravity/CMPE420/docs/llm_logbook.md) içindedir. Rapora en az aşağıdaki **3 gerçek doğrulanmış döngü** (ekran görüntüleriyle birlikte) alınacaktır:
+> Ayrıntılı tam kayıtlar [docs/llm_logbook.md](../docs/llm_logbook.md) içindedir. Rapora en az aşağıdaki **3 gerçek doğrulanmış döngü** (ekran görüntüleriyle birlikte) alınacaktır:
 
 1. **Döngü 1 (Ajan Bağımlılığı & Kriptografik Olmayan Özet):** İlk taslaktaki fail-closed `GRANT` beklemesi, `FNV-1a` özeti, `960 s` tavanı ve tek yanlış OTP'de anında kilitleme hatası tespit edilip FIPS 180-4 Salted SHA-256 (`PROGMEM`), opsiyonel `ALLOW/OTP/LOCKOUT` protokolü (`1.5 s`), `900 s` tavan ve ortak `register_failure()` ile düzeltildi (`pc_fsm_sim`: 30/30).
 2. **Döngü 3 (ATmega328P SRAM %87 Taşması → %36):** İlk sürümlerde düz string literal'leri sebebiyle gerçek sürücü derlemesi `1789 / 2048 B (%87)` SRAM tüketip PIN doğrulamasında stack taşmasına yol açıyordu. `FS("...")` flash string tipi, `NO_SWITCH_TABLE`, `PROGMEM` keypad tabloları ve `4` slot FIFO ile SRAM **`755 B (%36)`** seviyesine indirildi; Proteus'ta `STATUS` üzerinden `stack_min_free = 927 B` doğrulandı.

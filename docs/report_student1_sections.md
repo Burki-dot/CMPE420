@@ -57,7 +57,7 @@ All 20 I/O pins of the Uno-compatible ATmega328P are used.
 - PB4 drives the base of Q1 (`BC547`) through R3 = 1 kΩ, so I_B ≈ (5 − 0.7) V / 1 kΩ ≈ 4.3 mA.
 - That saturates Q1 with a wide margin for a small 5 V relay coil, while keeping the AVR pin current far below its 40 mA absolute maximum.
 - The relay coil sits between +5 V and the collector (net `COIL_LOW`).
-- The voltmeter reads **+4.41 V** across the energised coil (F4). The missing ≈ 0.59 V is Q1's collector-emitter saturation voltage, which shows Q1 is fully on.
+- The voltmeter reads **+4.41 V** across the energised coil (F4a). The missing ≈ 0.59 V is Q1's collector-emitter saturation voltage, which shows Q1 is fully on.
 
 **Flyback diode.**
 - D1 (`1N4007`) sits across the coil, cathode to +5 V.
@@ -110,8 +110,8 @@ All 20 I/O pins of the Uno-compatible ATmega328P are used.
 **F1 – Complete schematic.** Shows the six labelled blocks of Section 2.1 and all instruments. Every connection follows the pin map in Section 2.2.
 
 **F2 – Relay command and coil (oscilloscope).**
-- F2a shows the switch-on edge: when a correct PIN is accepted, `RELAY_CMD` (A, yellow) goes high and `COIL_LOW` (B, cyan) falls at the same moment, because Q1 saturates and pulls the coil's low end to ground.
-- F2b shows the switch-off edge: `RELAY_CMD` falls and `COIL_LOW` returns to +5 V. The scope's longest setting shows only 2 s per screen, so the 5 s pulse is shown as two captures.
+- F2a shows the switch-on edge: when the door is unlocked, `RELAY_CMD` (A, yellow) goes high and `COIL_LOW` (B, blue) falls at the same moment, because Q1 saturates and pulls the coil's low end to ground.
+- F2b shows the switch-off edge: `RELAY_CMD` falls and `COIL_LOW` returns to +5 V. At the scope's longest setting (0.2 s/div) one screen covers about 4 s, less than the 5 s pulse, so the two edges are shown as separate captures.
 - The firmware holds the relay for `DOOR_UNLOCK_DURATION_MS = 5000` ms, with no `delay()`. The superloop keeps scanning, logging and sending heartbeats during the pulse.
 
 **F3 – Switch-off transient with and without the flyback diode.**
@@ -122,12 +122,15 @@ All 20 I/O pins of the Uno-compatible ATmega328P are used.
 - Suggested caption: "Relay turn-off with and without the 1N4007 flyback diode (Proteus simulation, relay coil modelled as 240 Ω + 100 mH)."
 
 **F4 – Coil voltage (DC voltmeter).**
-- The voltmeter reads +4.41 V while the relay is energised (F4) and 0.00 V when idle.
+- The voltmeter reads +4.41 V while the relay is energised (F4a) and 0.00 V when idle (F4c).
 - F4b shows the same moment on the schematic: the relay contact has closed and the green "door" LED D2 is lit.
 
-**F5 – Logic analyser: I2C and UART activity.**
-- Captured at 0.5 ms resolution. SDA/SCL (A4/A5) show I2C bus activity, and `MCU_TX` (A6) shows the burst of a JSON telemetry line.
-- The keypad row pulses on A0–A3 are only microseconds long, so they need a much finer capture resolution to be seen. The 5 ms scan period is set by `TASK_KEYPAD_PERIOD_MS`.
+**F5 – Logic analyser: keypad row scan, I2C and UART.**
+- Channels: A0–A3 = `ROW1`–`ROW4`, A4 = `SDA`, A5 = `SCL`, A6 = `MCU_TX`. Capture resolution 2.5 µs, about 0.13 ms/div.
+- The firmware drives the four rows low one after another, for about 20 µs each, and reads the columns during each pulse.
+- Right after the scan, SDA and SCL carry an I2C burst while `MCU_TX` is sending serial data. The capture was taken during a `DUMP`, so the burst is the firmware reading the audit log from the EEPROM.
+- Between pulses the firmware leaves the rows Hi-Z, so on the analyser they float and look flat. **For this measurement only, 10 kΩ pull-ups were added on ROW1–ROW4 in a copy of the design.** The submitted `.pdsprj` does not have them.
+- The scan task is scheduled every 5 ms (`TASK_KEYPAD_PERIOD_MS`). This figure shows the order of the scan, not its period.
 
 **F6 – I2C debugger: one EEPROM write after a wrong PIN.**
 - The 20-byte auth record is split at the 16-byte page boundary of the 24C04: 12 bytes at `0x04`, then 8 bytes at `0x10`.
@@ -135,9 +138,11 @@ All 20 I/O pins of the Uno-compatible ATmega328P are used.
 - Then one 8-byte audit record is written at `0xB8`: sequence number, timestamp, event `PIN_WRONG`, detail, CRC-8.
 - The `S A0 A P` lines every 0.5 s are the idle bus health check.
 
-**F7 – Virtual Terminal: telemetry and `DUMP`.**
-- The terminal shows the 1 s `{"type":"HB",...}` heartbeats and the `DUMP` reply: the newest 20 audit records with sequence number, time, event and detail, ending with `--- END DUMP (20 records) ---`.
-- `DUMP` was typed in the agent console and reached the MCU through COMPIM. This shows the link works in both directions, even though the terminal itself only listens.
+**F7 – Virtual Terminal: heartbeats, `AUTH_REQ` and `DUMP`.**
+- The terminal shows the 1 s `{"type":"HB",...}` heartbeats, with the state changing from `IDLE` to `PIN_ENTRY`, `UNLOCKED` and back to `IDLE`.
+- After the correct PIN is entered, the MCU sends `AUTH_REQ` with the PIN length, the failure count, the lockout tier and the times between key presses (`dt`, in ms). The agent allowed the entry, and the MCU logged `GRANT`.
+- The `DUMP` reply lists the newest 20 audit records with sequence number, time, event and detail, and ends with `--- END DUMP (20 records) ---`. The last record (seq 39) is the `GRANT` logged above.
+- `DUMP` was sent from the agent and reached the MCU through COMPIM. This shows the link works in both directions, even though the terminal itself only listens.
 
 **F8 – Fault injection: `I2C_CUT` open.**
 - With the switch open, the LCD shows `FAULT: I2C/MEM` and the relay stays off. On the I2C debugger, every address byte gets a NACK, because the EEPROM no longer receives a clock.
@@ -145,7 +150,7 @@ All 20 I/O pins of the Uno-compatible ATmega328P are used.
 - This is the live "sensor disconnect" demonstration (test T7).
 
 **F9 – Agent link (bonus).**
-- The Python agent window and the Proteus Virtual Terminal side by side.
+- F9a shows the Python agent window, and F9b shows the Proteus Virtual Terminal in the same session.
 - After boot, the agent prints the MCU's `BOOT` packet and audit records. The MCU logs `AGENT_ONLINE` as soon as the agent's `ACK` replies arrive.
 - This proves the "seamless bidirectional Proteus link" the bonus requires.
 
@@ -164,9 +169,9 @@ All 20 I/O pins of the Uno-compatible ATmega328P are used.
 | F1 | `docs/figures/student1/F1_schematic.jpg` | Have |
 | F2a / F2b | `docs/figures/student1/F2a_scope_relay_ON_edge.jpg`, `F2b_scope_relay_OFF_edge_after_5s.jpg` | Have |
 | F3 | `docs/figures/student1/F3_flyback_with_vs_without_diode.jpg` (singles: `F3a_…`, `F3b_…`, `F3c_…`) | Have (20 Dec) |
-| F4 / F4b | `docs/figures/student1/F4_voltmeter_relay_on_4.41V.jpg`, `F4b_relay_on_D2_and_voltmeter.jpg` | Have |
-| F5 | `docs/figures/student1/F5_logic_analyser_SDA_SCL_TX.jpg` | Have |
+| F4a / F4b / F4c | `docs/figures/student1/F4_voltmeter_relay_on_4.41V.jpg`, `F4b_relay_on_D2_and_voltmeter.jpg`, `F4c_voltmeter_idle_0.00V.jpg` | Have |
+| F5 | `docs/figures/student1/F5_logic_analyser_row_scan_SDA_SCL_TX.jpg` (wider view: `F5b_…`) | Have (20 Dec) |
 | F6 | Ada's I2C debugger capture (18 Dec) | **Get from Ada** |
-| F7 | `docs/figures/student1/F7_VT_DUMP.jpg` | Have |
-| F8 | Ada's `FAULT: I2C/MEM` LCD capture (18 Dec) | **Get from Ada** |
-| F9 | `docs/figures/student1/F9_agent_link_AGENT_ONLINE.jpg` | Have |
+| F7 | `docs/figures/student1/F7_virtual_terminal_HB_AUTH_REQ_DUMP.jpg` | Have (20 Dec) |
+| F8 | `docs/figures/student1/F8_fault_injection_I2C_MEM.jpg` | Have (20 Dec) |
+| F9a / F9b | `docs/figures/student1/F9_agent_link_AGENT_ONLINE.jpg`, `F9b_virtual_terminal_AGENT_ONLINE.jpg` | Have |
