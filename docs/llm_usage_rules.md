@@ -1,6 +1,6 @@
 # LLM Usage Rules (from the assignment PDF, section 4)
 
-What the course expects when we use ChatGPT / Claude / Gemini for this project.
+What the course expects when we use ChatGPT, Gemini or other LLMs for this project.
 
 1. **The logbook is mandatory.** The report must show at least two prompt-and-debug cycles. Each one shows what the AI first produced, the bug we found in Proteus, and how the team fixed it.
 2. **They expect the AI to make mistakes.** The PDF warns that LLMs often use `delay()`, wrong register flags, or unsafe memory handling. We are expected to find and fix these, not paste code in blindly.
