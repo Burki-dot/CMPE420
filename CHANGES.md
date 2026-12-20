@@ -7,9 +7,11 @@
 - **`docs/report_student1_sections.md`:** Section 2 (architecture, pin map, electrical design: relay driver, flyback diode, I2C pull-ups, why `I2C_CUT` is on SCL) and Section 3 (instrument table, F1–F9 with what each proves), for Ata to merge into `report.pdf`.
 - **`docs/slides_1_2_student1.pptx` / `.pdf`:** slides 1 (architecture) and 2 (schematic + instruments).
 - **`docs/slides12_and_defense_student1.md`:** 70-second talk and defense answers.
-- **`docs/figures/student1/`:** F1, F2a/F2b, F4/F4b, F5, F7, F9.
-- **`proteus/README.md`:** the old checklist at the top said the Virtual Terminal sits on TX/RX, the cut switch is on SDA and COMPIM uses COM1; all three were wrong and are replaced by the real setup. The "I2C Debugger: not in the saved schematic" line was also wrong: the saved file has one at the far left, connected by the `SDA`/`SCL` net labels (visible in F1 on 16 Dec and in the 18 Dec scope screenshots). Added click-by-click F3 steps that never save the project.
-- **`yapilmasigerekenler.md`:** Student 1 list updated. Only F3 (Proteus) and getting F6/F8 from Ada remain.
+- **`docs/figures/student1/`:** F1, F2a/F2b, F3, F4/F4b, F5, F7, F9.
+- **`proteus/README.md`:** the old checklist at the top said the Virtual Terminal sits on TX/RX, the cut switch is on SDA and COMPIM uses COM1; all three were wrong and are replaced by the real setup. The "I2C Debugger: not in the saved schematic" line was also wrong: the saved file has one at the far left, connected by the `SDA`/`SCL` net labels (visible in F1 on 16 Dec and in the 18 Dec scope screenshots). Added a note on how F3 was taken (copy of the design, 100 mH added to the coil).
+- **F3 (20 Dec):** flyback with/without diode, taken on a copy of the design with 100 mH in series with the relay coil, because Proteus's `RELAY` model has no inductance. The submitted `.pdsprj` is unchanged. Files in `docs/figures/student1/F3_*.jpg`.
+- **`ilay.md`:** everything Student 1 did, 15–20 Dec.
+- **`yapilmasigerekenler.md`:** Student 1 list updated. Only F6/F8 (from Ada) remain.
 
 ## 2026-12-18: Student 2 final report sections, vector TEFSM figure & Slide 3 (Burak, Student 2)
 
