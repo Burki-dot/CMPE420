@@ -71,7 +71,7 @@ The submitted design was checked before and after and is unchanged.
 - All figures are collected in **`423_final_ss`** on my Desktop: 20 screenshots plus an `INDEX.txt`, copies only.
 - They are also in the repo under `docs/figures/student1/`.
 
-**Still missing:** F6 (I2C debugger write) and F8 (`FAULT: I2C/MEM`). Ada captured both on 18 Dec.
+**Still missing:** F6 (I2C debugger write). Ada captured it on 18 Dec. F8 (`FAULT: I2C/MEM`) was captured on 20 Dec during the final Proteus check.
 
 ## 6. Documentation, report and slides
 - `proteus/README.md`:
@@ -89,7 +89,7 @@ The submitted design was checked before and after and is unchanged.
 - Went through the whole repo against the assignment and wrote a per-person final checklist (`final_check_dec20.md`).
 - Re-ran the PC tests: drivers 47/47, model 7/7, agent 6/6.
 - Flagged for the team:
-  - T11 is still "Bekliyor" in Ata's docs.
+  - T11 was still "Bekliyor" in Ata's docs; marked as passed on 20 Dec.
   - The `file:///C:/Users/atamt/...` link in report section 8.
   - 927 vs 919 B stack in the docs.
   - The mixed Turkish/English report.

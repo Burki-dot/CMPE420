@@ -1,5 +1,19 @@
 # CHANGES
 
+## 2026-12-20: Final-check doc fixes (Ilay, Student 1)
+
+**Files:** docs and README only. No firmware, hex, Python or `.pdsprj` change.
+
+- **T11 marked passed** in `docs/threat_model_and_safety.md` and `docs/report_student4_sections.md` (it passed on 18 Dec on two PCs). The T11 screenshots are now in `docs/figures/t11/`, and logbook cycle 2 points to them.
+- **Broken links:** the `file:///C:/Users/atamt/...` links in `docs/llm_logbook.md` and `docs/report_student4_sections.md` now use relative paths.
+- **README:**
+  - the I2C debugger is in the saved schematic;
+  - the 919 B free-stack figure is described as measured after PIN checks on 18 Dec, with its screenshot in `docs/figures/`;
+  - the deliverables table and repository layout now list the Student 1 report sections, slides and figures.
+- **Live Proteus check (20 Dec, copy of the design, repo hex):** correct PIN, three wrong PINs with the 30 s lockout, `STATUS`, `DUMP`, `HANG`, `I2C_CUT` open and closed, the exit button and the agent link all worked.
+- **F8** (`FAULT: I2C/MEM`) captured in that session and added to the Student 1 report files.
+- **Slide 1:** the two-way arrows now show correctly in PowerPoint, and the UART label no longer sits on an arrow.
+
 ## 2026-12-20: Student 1 report sections, slides 1–2 and Proteus README cleanup (Ilay, Student 1)
 
 **Files:** `docs/` and `proteus/README.md` only. No firmware, hex, Python or `.pdsprj` change.

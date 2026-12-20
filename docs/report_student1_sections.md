@@ -173,5 +173,5 @@ All 20 I/O pins of the Uno-compatible ATmega328P are used.
 | F5 | `docs/figures/student1/F5_logic_analyser_row_scan_SDA_SCL_TX.jpg` (wider view: `F5b_…`) | Have (20 Dec) |
 | F6 | Ada's I2C debugger capture (18 Dec) | **Get from Ada** |
 | F7 | `docs/figures/student1/F7_virtual_terminal_HB_AUTH_REQ_DUMP.jpg` | Have (20 Dec) |
-| F8 | Ada's `FAULT: I2C/MEM` LCD capture (18 Dec) | **Get from Ada** |
+| F8 | `docs/figures/student1/F8_fault_injection_I2C_MEM.jpg` | Have (20 Dec) |
 | F9a / F9b | `docs/figures/student1/F9_agent_link_AGENT_ONLINE.jpg`, `F9b_virtual_terminal_AGENT_ONLINE.jpg` | Have |

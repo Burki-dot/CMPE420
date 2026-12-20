@@ -199,7 +199,7 @@ The schematic is split into six labelled blocks: `MCU + LCD`, `INPUTS: KEYPAD`, 
 | **Digital Oscilloscope** (DC) | A = `RELAY_CMD` (PB4), B = `COIL_LOW` | 5.0 s unlock pulse; A rises while B falls; flyback clamped by the diode |
 | **Logic Analyser** | A0–A3 = keypad rows, A4 = SDA, A5 = SCL, A6 = MCU TX | I2C traffic and UART JSON frames visible at 0.25–0.5 ms/div |
 | **Virtual Terminal** | MCU TX only (listen-only sniffer) | Live JSON telemetry and `DUMP` output |
-| **I2C Debugger** *(used temporarily, not saved)* | SDA / SCL | Captured a page-safe auth write split at the 16-byte page boundary, ACK polling, and one 8-byte audit record |
+| **I2C Debugger** | SDA / SCL (net labels, far left of the sheet) | Captured a page-safe auth write split at the 16-byte page boundary, ACK polling, and one 8-byte audit record |
 | **COMPIM** | MCU RX/TX ↔ `CNCA0` | Bidirectional link to the Python agent |
 
 **Why the Virtual Terminal only listens:** only one driver may drive the MCU RX line. COMPIM drives it, so commands (`DUMP`, `STATUS`, `HANG`) are typed in the agent console and forwarded through COMPIM.
@@ -341,7 +341,7 @@ See Section 12.
 - **No blocking calls:** every wait is a timestamp comparison; `DUMP` prints one record per tick.
 - **ISRs:** INT0 only sets a flag; the FSM handles it in the next 20 ms tick.
 - **RAM on a 2 KB MCU:** all constant text (LCD lines, JSON keys, event names, format strings) lives in flash via `FS("...")`/`PSTR`; GCC switch tables kept out of RAM; keypad tables in `PROGMEM`. Static RAM went **1789 B (87 %) → 756 B (36 %)**, which fixed a stack-overflow crash after PIN checks (LLM logbook cycle 3).
-- **Measured stack headroom (stack painting):** at boot all free RAM is filled with `0xC5`; `STATUS` reports `stack_min_free`, the least free RAM ever seen. After every heavy path in Proteus (PIN check, OTP, lockout, I2C recovery, `DUMP`) it reported **919 B free** (peak stack 373 of 1292 B).
+- **Measured stack headroom (stack painting):** at boot all free RAM is filled with `0xC5`; `STATUS` reports `stack_min_free`, the least free RAM ever seen. With the submitted hex, after correct and wrong PIN checks in Proteus (18 Dec), it reported **919 B free** (peak stack 373 of 1292 B); screenshot `docs/figures/STATUS_stack_min_free_919.jpg`.
 
 ---
 
@@ -577,8 +577,8 @@ Submit **one zip, `Group_XX_Project_08.zip`** (replace `XX` with our group numbe
 |---|---|---|---|
 | 1 | Runnable `.pdsprj` with MCU hex mapped | `proteus/project8_secure_lock.pdsprj` + `proteus/project8_secure_lock.hex` (relative path, same folder) | ✅ Ready |
 | 2 | Clean, commented C/C++ firmware (`.ino/.c/.h`) + Python agent | `firmware/project8_secure_lock/`, `ai_agent/` (+ `tools/` test harnesses) | ✅ Ready |
-| 3 | Technical report PDF, 6–10 pages: FSM diagrams, plant equations, schematics, oscilloscope plots, LLM logbook | Section drafts in `docs/report_student2_sections.md`, `docs/report_student4_sections.md`; Student 1 and Student 3 sections from their owners | ⏳ Assemble into one PDF |
-| 4 | Presentation slides PDF, 4–6 slides: architecture, FSM, results | Slide drafts per student (slides 1–2 Ilay, 3 Burak, 4 Ada, 5 Ata) | ⏳ Merge and export to PDF |
+| 3 | Technical report PDF, 6–10 pages: FSM diagrams, plant equations, schematics, oscilloscope plots, LLM logbook | Section drafts in `docs/report_student1_sections.md` (2, 3), `docs/report_student2_sections.md` (4, 6 table), `docs/report_student4_sections.md` (1, 6, 7, 8); Student 3 section 5 from Ada; figures in `docs/figures/` | ⏳ Assemble into one PDF |
+| 4 | Presentation slides PDF, 4–6 slides: architecture, FSM, results | Slides 1–2 ready (`docs/slides_1_2_student1.pptx` / `.pdf`); slide 3 notes in `docs/slide3_and_defense_student2.md`; slides 4 (Ada) and 5 (Ata) from their owners | ⏳ Merge and export to PDF |
 
 **Report must include (rubric):** formal FSM diagram (`docs/tefsm_11states_diagram.svg`), plant equations (Section 8), Proteus schematic screenshot, oscilloscope relay trace, logic-analyser / I2C capture, test table, agent figure (`docs/agent_adaptation_plot.png`), and at least two LLM cycles with screenshots.
 
@@ -631,7 +631,10 @@ CMPE420/
 │   ├── llm_usage_rules.md             Team AI usage rules
 │   ├── report_student2_sections.md    Report sections 4 + 6 (FSM, math)
 │   ├── report_student4_sections.md    Report sections 1, 6, 7, 8 (safety, agent, logbook)
+│   ├── report_student1_sections.md    Report sections 2 + 3 (architecture, schematic, captures)
+│   ├── slides_1_2_student1.pptx/.pdf  Slides 1–2 (+ slides12_and_defense_student1.md)
 │   ├── slide3_and_defense_student2.md Slide 3 + defense notes
+│   ├── figures/                       Report figures (student1/ F1–F9, t11/, STATUS)
 │   └── agent_adaptation_plot.png      Agent figure
 └── tools/
     ├── pc_fsm_tester/                 FSM console simulator + self-test (no Proteus)
