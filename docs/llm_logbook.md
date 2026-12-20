@@ -1,6 +1,6 @@
 # LLM Engineering Logbook (Student 4 — Ata, Ekip Katkılarıyla)
 
-Bu doküman, [llm_usage_rules.md](file:///C:/Users/atamt/OneDrive/Masaüstü/Random/School/Study%20Antigravity/CMPE420/docs/llm_usage_rules.md) uyarınca raporda (Bölüm 8) yer alacak gerçek **Prompt → LLM Çıktısı → Yakalanan Bug → Mimari Düzeltme** döngülerini kaydeder.
+Bu doküman, [llm_usage_rules.md](../docs/llm_usage_rules.md) uyarınca raporda (Bölüm 8) yer alacak gerçek **Prompt → LLM Çıktısı → Yakalanan Bug → Mimari Düzeltme** döngülerini kaydeder.
 
 > **Kural:** Raporda en az **2 gerçek** döngü yer almalıdır ve her birinin Proteus veya test çıktısı kanıtı (ekran görüntüsü) bulunmalıdır. Aşağıda repodaki gerçek geliştirme geçmişinden doğrulanan kayıtlar ve Proteus ekran görüntüsü için ayrılmış alanlar yer alır.
 
@@ -8,7 +8,7 @@ Bu doküman, [llm_usage_rules.md](file:///C:/Users/atamt/OneDrive/Masaüstü/Ran
 
 ## Döngü 1 — Ajan Bağımlılığı, Zayıf Özet (FNV-1a) ve Tek Hatada Kilitleme Bug'ı
 
-- **Kaynak:** [CHANGES.md](file:///C:/Users/atamt/OneDrive/Masaüstü/Random/School/Study%20Antigravity/CMPE420/CHANGES.md) (13 Aralık incelemesi)
+- **Kaynak:** [CHANGES.md](../CHANGES.md) (13 Aralık incelemesi)
 - **Başlangıç Prompt / Tasarım:**
   > *"ATmega328P üzerinde çalışan PIN kilidi FSM'i, PIN hashing ve Python ajanı haberleşmesi üret; ajan çevrimdışıysa fail-closed kalsın."*
 - **LLM / İlk Sürüm Çıktısındaki Hatalar:**
@@ -25,16 +25,16 @@ Bu doküman, [llm_usage_rules.md](file:///C:/Users/atamt/OneDrive/Masaüstü/Ran
 
 ## Döngü 2 — Watchdog Süresi (`2 s` vs `1 s`) ve `MCUSR` Sıfırlama Hatası + SRAM %87 Taşma Riski
 
-- **Kaynak:** [project8_secure_lock.ino](file:///C:/Users/atamt/OneDrive/Masaüstü/Random/School/Study%20Antigravity/CMPE420/firmware/project8_secure_lock/project8_secure_lock.ino), [yapilmasigerekenler.md](file:///C:/Users/atamt/OneDrive/Masaüstü/Random/School/Study%20Antigravity/CMPE420/yapilmasigerekenler.md), [safety.cpp](file:///C:/Users/atamt/OneDrive/Masaüstü/Random/School/Study%20Antigravity/CMPE420/firmware/project8_secure_lock/safety.cpp)
+- **Kaynak:** [project8_secure_lock.ino](../firmware/project8_secure_lock/project8_secure_lock.ino), [yapilmasigerekenler.md](../yapilmasigerekenler.md), [safety.cpp](../firmware/project8_secure_lock/safety.cpp)
 - **Başlangıç Prompt / İlk Kod:**
   > *"ATmega328P için `avr/wdt.h` ile watchdog başlatma ve INT0 acil çıkış kesmesi yaz."*
 - **Yakalanan Buglar:**
   1. **Reset nedeni kaybı & reset döngüsü riski:** `safety_wdt_init()` fonksiyonu `MCUSR &= ~(1U << WDRF)` yapmadan önce `MCUSR` değerini okumuyordu (dolayısıyla boot'ta `WDT_RESET` tespit edilemiyordu) ve `drivers_init()` öncesinde `wdt_disable()` çağrılmıyordu. Ayrıca spec `1 s` (`WDTO_1S`) isterken `WDTO_2S` seçilmişti.
   2. **ATmega328P 2 KB SRAM baskısı (Proteus bulgusu, 16 Aralık):** `yapilmasigerekenler.md` kaydına göre derleme sonrası SRAM kullanımı **%87** seviyesine çıktı ve Proteus'ta PIN doğrulamasından sonra MCU çöktü.
 - **Mimari Düzeltme:**
-  - Watchdog ve `INT0` kodu [safety.h](file:///C:/Users/atamt/OneDrive/Masaüstü/Random/School/Study%20Antigravity/CMPE420/firmware/project8_secure_lock/safety.h) / [safety.cpp](file:///C:/Users/atamt/OneDrive/Masaüstü/Random/School/Study%20Antigravity/CMPE420/firmware/project8_secure_lock/safety.cpp) modülüne alındı; `setup()` en başında `safety_boot_capture()` ile `MCUSR` okunup `wdt_disable()` yapılıyor, `safety_wdt_init()` ise `WDTO_1S` kurup UART'a `WDT_RESET` bildiriyor.
+  - Watchdog ve `INT0` kodu [safety.h](../firmware/project8_secure_lock/safety.h) / [safety.cpp](../firmware/project8_secure_lock/safety.cpp) modülüne alındı; `setup()` en başında `safety_boot_capture()` ile `MCUSR` okunup `wdt_disable()` yapılıyor, `safety_wdt_init()` ise `WDTO_1S` kurup UART'a `WDT_RESET` bildiriyor.
   - SRAM sorunu Ada tarafından iki adımda çözüldü: ayrıntılar **Döngü 3**'te (%87 → %42 → %36).
-- **Ekran Görüntüsü (Eklenecek):** `[Proteus / Arduino IDE derleme & Test T11 ekran görüntüsü buraya konacak]`
+- **Ekran Görüntüsü:** T11 seti `docs/figures/t11/` (`T11_2_HANG_sent_HB_stopped.jpg`, `T11_4_SimLog_WATCHDOG_expired_21.2s.jpg`, `T11_5_DUMP_BOOT_then_WDT_RESET.jpg`). Not: Proteus 8, `wdt_enable()` sonrası ilk watchdog komutunda watchdog'u kapatıyor; demo hex'te `PROTEUS_WDT_DEMO 1` ile watchdog yalnızca `HANG` için kuruluyor.
 
 ---
 
@@ -70,7 +70,7 @@ Bu doküman, [llm_usage_rules.md](file:///C:/Users/atamt/OneDrive/Masaüstü/Ran
 
 ## Döngü 4 — Proteus Seri Port Yavaşlamasında `readline()` Yarım JSON Satırı Bölünme Bug'ı (Ata, Student 4, 17 Aralık)
 
-- **Kaynak:** [sentry_agent.py](file:///C:/Users/atamt/OneDrive/Masaüstü/Random/School/Study%20Antigravity/CMPE420/ai_agent/sentry_agent.py) (`reader_loop`)
+- **Kaynak:** [sentry_agent.py](../ai_agent/sentry_agent.py) (`reader_loop`)
 - **Başlangıç Prompt / İlk Kod:**
   > *"Python `pyserial` ile `9600 baud` seri portu `timeout=0.1` ile açıp `ser.readline()` ile satır satır JSON oku."*
 - **Proteus'ta Görülen Bug:**

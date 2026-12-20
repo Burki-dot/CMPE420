@@ -1,5 +1,16 @@
 # CHANGES
 
+## 2026-12-20: Final-check doc fixes (Ilay, Student 1)
+
+**Files:** docs and README only. No firmware, hex, Python or `.pdsprj` change.
+
+- **T11 marked passed** in `docs/threat_model_and_safety.md` and `docs/report_student4_sections.md` (it passed on 18 Dec on two PCs). The T11 screenshots are now in `docs/figures/t11/`, and logbook cycle 2 points to them.
+- **Broken links:** the `file:///C:/Users/atamt/...` links in `docs/llm_logbook.md` and `docs/report_student4_sections.md` now use relative paths.
+- **README:**
+  - the I2C debugger is in the saved schematic;
+  - the 919 B free-stack figure is described as measured after PIN checks on 18 Dec, with its screenshot in `docs/figures/`;
+  - the deliverables table and repository layout now list the Student 1 report sections, slides and figures.
+
 ## 2026-12-20: Student 1 report sections, slides 1–2 and Proteus README cleanup (Ilay, Student 1)
 
 **Files:** `docs/` and `proteus/README.md` only. No firmware, hex, Python or `.pdsprj` change.
