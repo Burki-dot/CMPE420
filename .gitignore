@@ -22,8 +22,11 @@ __pycache__/
 venv/
 .env
 
-# Personal notes (Ada), not shared with the team
+# Personal notes & internal team scratch checklists (not for final submission)
 ada/
+ilay.md
+newthings.md
+yapilmasigerekenler.md
 
 # OS & Editor metadata
 .DS_Store
