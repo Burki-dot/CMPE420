@@ -9,12 +9,13 @@ _Last updated: 18 Dec 2026 (late, Ada)_
 - **Everyone:** `drivers_hw.cpp` got a cleanup (comments + named constants). The rebuilt hex is **byte-identical** to the one in `proteus/`, so nothing needs retesting.
 
 ## Student 1 (Hardware & Simulation)
-1. Review and merge [PR 2](https://github.com/Burki-dot/CMPE420/pull/2) for the Proteus project, hex and README, and [PR 1](https://github.com/burki-dot/cmpe420/pull/1) for the team task list.
-2. Take F7 and F8 by hand with Win+Shift+S, holding each button for about a second. Close I2C_CUT again after F8.
-3. Take F3: delete the diode, take the shot, then undo with Ctrl+Z and save.
-4. The RAM bug is fixed (17 Dec) and the new hex is in `proteus/`. Take F2 (the unlock pulse on the scope) and F6 (the EEPROM write).
-5. Once Ata's agent works, take F9 (the agent talking to Proteus).
-6. Write report sections 2 and 3, and explain why the cut switch moved to SCL. Make slides 1 and 2, and prepare your 70-second talk and defense answers.
+1. ✅ PR 1 and PR 2 merged (17 Dec).
+2. ✅ (20 Dec) Report sections 2 and 3 are in `docs/report_student1_sections.md`, including why the cut switch is on SCL.
+3. ✅ (20 Dec) Slides 1 and 2 are in `docs/slides_1_2_student1.pptx` / `.pdf`. The 70-second talk and defense answers are in `docs/slides12_and_defense_student1.md`.
+4. ✅ (20 Dec) `proteus/README.md` cleaned up: the old checklist was wrong (VT on TX only, cut switch on SCL, COMPIM on CNCA0), and the saved schematic **does** have an I2C debugger (far left, net labels).
+5. ✅ Figures F1, F2a/F2b, F4/F4b, F5, F7 (T11 DUMP) and F9 are in `docs/figures/student1/`.
+6. ✅ (20 Dec) F3 taken on a copy of the design with 100 mH added to the relay coil (Proteus's relay has no inductance). The submitted `.pdsprj` is unchanged. Files in `docs/figures/student1/F3_*.jpg`.
+7. **Still to do:** get F6 (I2C debugger page write) and F8 (`FAULT: I2C/MEM`) from Ada, who captured both on 18 Dec.
 
 ## Ada and Burak (firmware)
 1. ✅ **Done (17 Dec): RAM 87% → 42% → 36%.**
