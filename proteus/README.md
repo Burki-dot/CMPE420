@@ -13,7 +13,7 @@ Proje dosyasını yalnızca Student 1 (Ilay) düzenler ve kaydeder.
 3. **Güç katı:** `RELAY_CMD` (PB4) → R3 1k → Q1 `BC547`. Röle bobini +5 V ile `COIL_LOW` arasında, üzerinde ters paralel `1N4007` (D1) flyback diyotu. Rölenin kontağı D2 `LED-GREEN` + R4 330 Ω yükünü (kapı göstergesi) sürer.
 4. **I2C hattı:** `M24C04` (U2), `WC` GND'de. SDA/SCL pull-up'ları R1/R2 4.7k, MCU tarafında. EEPROM tarafındaki `SCL_EE` hattında R6 10k pull-up var.
 5. **Hata enjeksiyon anahtarı:** anahtarın adı `I2C_CUT` (`SW-SPST`) ve **SCL** hattı üzerinde (`SCL` ↔ `SCL_EE`), SDA değil. Açıldığında EEPROM'a erişim kesilir, FSM `SAFE_FAULT` durumuna geçer ve LCD `FAULT: I2C/MEM` gösterir; kapatıldığında sistem toparlanır. Simülasyon dışında anahtara tıklamak da durumunu değiştirir, sunumdan önce **kapalı** olduğundan emin olun.
-6. **COMPIM:** `Physical Port = CNCA0`, 9600 baud, 8N1. com0com çifti `CNCA0 <-> CNCB0`; Python ajanı **CNCB0** portuna bağlanır (`--port CNCB0`, açılmazsa `--port \\.\CNCB0`). COMPIM'in `RXD` ucu MCU RX (PD0) hattını sürer, `TXD` ucu MCU TX (PD1) hattına bağlıdır.
+6. **COMPIM:** `Physical Port = CNCA0`, 9600 baud, 8N1. com0com çifti `CNCA0 <-> CNCB0`; Python ajanı **CNCB0** portuna bağlanır (Windows'ta `\\.\CNCB0`; ajan bunu varsayılan olarak kullanır, en kolayı kökteki `run_agent.bat`). COMPIM'in `RXD` ucu MCU RX (PD0) hattını sürer, `TXD` ucu MCU TX (PD1) hattına bağlıdır.
 7. **Virtual Terminal sadece dinler:** RXD ucu yalnızca MCU TX (PD1) hattına bağlı, TXD ucu boş. RX hattını sadece COMPIM sürer (iki sürücü aynı RX hattında çakışmasın diye). `DUMP`, `STATUS` gibi komutlar ajan konsolundan (COMPIM üzerinden) gönderilir.
 8. **RESET butonu:** R5 10k pull-up, buton GND'ye (T4 testi için).
 

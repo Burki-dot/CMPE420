@@ -17,6 +17,7 @@ firmware/**/build/
 
 # Python cache & virtual environments (for Student 4's AI Agent)
 __pycache__/
+ai_agent/sentry_profile.json
 *.py[cod]
 .venv/
 venv/

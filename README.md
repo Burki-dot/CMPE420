@@ -491,10 +491,10 @@ AI usage rules for the team: [`docs/llm_usage_rules.md`](docs/llm_usage_rules.md
 ## 15. How to build and run
 
 ### 15.1 Prerequisites
-- **Proteus 8** (with the ATMEGA328P, KEYPAD-PHONE, LM016L, 24C04, COMPIM models)
+- **Proteus 8.13 or newer** (the `.pdsprj` was saved with 8.13; older versions may not open it). All parts are standard library models (ATMEGA328P, KEYPAD-PHONE, LM016L, M24C04, RELAY, BC547, 1N4007, COMPIM); no custom models or extra libraries are needed.
 - **Arduino IDE 2.x** with *Arduino AVR Boards* (LiquidCrystal, Wire, EEPROM are built in)
 - **Python 3.9+**: `python -m pip install -r ai_agent/requirements.txt` (pyserial). For the plot also `python -m pip install matplotlib`.
-- **com0com** (bonus only) with the virtual pair **`CNCA0 ↔ CNCB0`**
+- **com0com** (bonus only) with the virtual pair **`CNCA0 ↔ CNCB0`** (the installer's default first pair). On Windows 10/11 use the signed build 2.2.2.0 (x64); unsigned builds are blocked by Secure Boot.
 - *(optional)* any host `g++` for the PC test harnesses
 
 ### 15.2 Build the firmware (`.hex`)
@@ -525,9 +525,9 @@ arduino-cli compile --fqbn arduino:avr:uno --output-dir build firmware/project8_
 
 ### 15.4 Run the agent (bonus)
 ```powershell
-python ai_agent/sentry_agent.py --port CNCB0
+python ai_agent/sentry_agent.py
 ```
-If the port won't open, use `--port \\.\CNCB0`. Other options: `--baud`, `--enroll N`, `--csv PATH`, `--profile PATH`, `--reset-profile`. Wait for `AGENT_ONLINE`; anything you type in the agent console (`DUMP`, `STATUS`, `HANG`) is forwarded to the board.
+Or double-click `run_agent.bat` in the repo root (it installs pyserial if needed). The default port is `\\.\CNCB0` on Windows; a bare `--port CNCB0` is prefixed automatically, because pyserial cannot open com0com names without `\\.\`. Other options: `--baud`, `--enroll N`, `--csv PATH`, `--profile PATH`, `--reset-profile`. Wait for `AGENT_ONLINE`; anything you type in the agent console (`DUMP`, `STATUS`, `HANG`) is forwarded to the board.
 
 Regenerate the adaptation figure from the CSV log:
 ```powershell

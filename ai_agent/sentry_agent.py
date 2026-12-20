@@ -19,6 +19,7 @@ import argparse
 import csv
 import datetime as _dt
 import json
+import os
 import sys
 import threading
 import time
@@ -37,7 +38,8 @@ except ImportError:  # Allow --selftest without pyserial installed
     serial = None
 
 
-DEFAULT_PORT = "CNCB0"
+# On Windows, pyserial opens non-"COMx" names (like com0com's CNCB0) only with the \\.\ prefix.
+DEFAULT_PORT = r"\\.\CNCB0" if os.name == "nt" else "CNCB0"
 DEFAULT_BAUD = 9600
 HERE = Path(__file__).resolve().parent
 DEFAULT_LOG_CSV = HERE / "agent_log.csv"
@@ -261,6 +263,8 @@ def run_agent(
         except Exception as exc:
             print(f"[WARN] Could not load profile ({exc}); starting fresh.")
 
+    if os.name == "nt" and not port.startswith("\\\\") and not port.upper().startswith("COM"):
+        port = "\\\\.\\" + port  # CNCB0 -> \\.\CNCB0
     try:
         ser = serial.Serial(port=port, baudrate=baud, timeout=0.1)
     except Exception as exc:
