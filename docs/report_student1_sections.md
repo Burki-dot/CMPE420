@@ -76,10 +76,10 @@ All 20 I/O pins of the Uno-compatible ATmega328P are used.
 - `I2C_CUT` (`SW-SPST`) is in series with SCL, between the MCU side (net `SCL`) and the EEPROM side (net `SCL_EE`).
 - R6 (10 kΩ) holds `SCL_EE` high while the switch is open.
 - Opening the switch is the "sensor disconnect" fault the assignment asks to show live. With no clock, the EEPROM never acknowledges its address. The driver sees a NACK, the bus health check fails, and the FSM goes to `SAFE_FAULT` with the relay off and `FAULT: I2C/MEM` on the LCD.
-- Why SCL rather than SDA (the original plan):
-  1. Cutting the clock stops every transfer in both directions with one switch.
-  2. The EEPROM side is never left floating, because R6 holds its clock line at the idle level. So the chip simply waits, and it resumes cleanly when the switch closes.
-  3. The pull-ups R1/R2 stay on the MCU side, so the MCU's own bus lines keep valid idle levels during the fault and the driver can keep polling.
+- **Why SCL rather than SDA.** The original plan put the switch on SDA. In Proteus, the SPST switch on the data line would not pass the EEPROM's acknowledge back to the MCU: the I2C debugger showed the ACK bit as undefined ("?"), and the lock booted straight into `SAFE_FAULT` even with the switch closed. So on 16 Dec the switch was moved to the clock line, and R6 was added on the EEPROM side. With it there, the bus works normally when the switch is closed, and opening it still produces the intended fault.
+- Cutting the clock also stops every transfer in both directions with one switch. Because R6 holds `SCL_EE` at the idle level, the chip simply waits and resumes when the switch closes. The pull-ups R1/R2 stay on the MCU side, so the MCU's bus lines keep valid levels and the driver can keep polling for recovery.
+
+**EEPROM model.** The first runs used the `24C04A` model, which booted into the EEPROM fault because of corrupt stored data from earlier runs. It was replaced by the pin-compatible `M24C04` model and the simulated EEPROM contents were cleared.
 
 **Reset button.** RESET has R5 (10 kΩ) to +5 V and a push button to GND. It is used for test T4: a reset during a lockout must not cancel the lockout.
 
@@ -111,13 +111,15 @@ All 20 I/O pins of the Uno-compatible ATmega328P are used.
 
 **F2 – Relay command and coil (oscilloscope).**
 - F2a shows the switch-on edge: when a correct PIN is accepted, `RELAY_CMD` (A, yellow) goes high and `COIL_LOW` (B, cyan) falls at the same moment, because Q1 saturates and pulls the coil's low end to ground.
-- F2b shows the switch-off edge: `RELAY_CMD` falls and `COIL_LOW` returns to +5 V.
+- F2b shows the switch-off edge: `RELAY_CMD` falls and `COIL_LOW` returns to +5 V. The scope's longest setting shows only 2 s per screen, so the 5 s pulse is shown as two captures.
 - The firmware holds the relay for `DOOR_UNLOCK_DURATION_MS = 5000` ms, with no `delay()`. The superloop keeps scanning, logging and sending heartbeats during the pulse.
 
 **F3 – Switch-off transient with and without the flyback diode.**
-- With D1 fitted, `COIL_LOW` returns to the rail with no overshoot beyond one diode drop.
-- With D1 removed (for this capture only), the coil's stored energy produces a large spike at `COIL_LOW` at the moment Q1 turns off.
-- This is why every inductive load on the board has a flyback diode.
+- Proteus's `RELAY` model has coil resistance (240 Ω) but no inductance, so deleting D1 in the submitted design produces no spike at all. For this figure only, a copy of the design was used with **100 mH added in series with the coil** (an assumed value; the submitted `.pdsprj` is unchanged).
+- Scope: yellow = `RELAY_CMD`, 5 V/div; blue = `COIL_LOW` (Q1 collector), 20 V/div; 20 µs/div.
+- (a) With D1: when Q1 turns off, `COIL_LOW` rises only to about one diode drop above +5 V, because the coil current circulates through D1.
+- (b) Without D1: `COIL_LOW` spikes past 350 V and runs off the screen. This is an ideal-simulation figure; a real BC547 (V_CEO = 45 V) would break down long before that, which is exactly why every inductive load on the board has a flyback diode.
+- Suggested caption: "Relay turn-off with and without the 1N4007 flyback diode (Proteus simulation, relay coil modelled as 240 Ω + 100 mH)."
 
 **F4 – Coil voltage (DC voltmeter).**
 - The voltmeter reads +4.41 V while the relay is energised (F4) and 0.00 V when idle.
@@ -161,7 +163,7 @@ All 20 I/O pins of the Uno-compatible ATmega328P are used.
 |---|---|---|
 | F1 | `docs/figures/student1/F1_schematic.jpg` | Have |
 | F2a / F2b | `docs/figures/student1/F2a_scope_relay_ON_edge.jpg`, `F2b_scope_relay_OFF_edge_after_5s.jpg` | Have |
-| F3 | — | **To capture** (steps in `proteus/README.md`, "F3 ekran görüntüsü") |
+| F3 | `docs/figures/student1/F3_flyback_with_vs_without_diode.jpg` (singles: `F3a_…`, `F3b_…`, `F3c_…`) | Have (20 Dec) |
 | F4 / F4b | `docs/figures/student1/F4_voltmeter_relay_on_4.41V.jpg`, `F4b_relay_on_D2_and_voltmeter.jpg` | Have |
 | F5 | `docs/figures/student1/F5_logic_analyser_SDA_SCL_TX.jpg` | Have |
 | F6 | Ada's I2C debugger capture (18 Dec) | **Get from Ada** |

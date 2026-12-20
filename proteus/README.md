@@ -24,17 +24,14 @@ Proje dosyasını yalnızca Student 1 (Ilay) düzenler ve kaydeder.
 - **Logic Analyser:** A0–A3 = `ROW1`–`ROW4`, A4 = `SDA`, A5 = `SCL`, A6 = `MCU_TX`. 0.25–0.5 ms çözünürlükte SDA/SCL ve TX paketleri görünür; tuş takımı satır darbeleri çok kısa olduğundan (mikrosaniye) bu çözünürlükte görünmez, daha ince çözünürlük gerekir.
 - **I2C Debugger:** kayıtlı şemada **var**: sayfanın en solunda, `SDA` ve `SCL` net etiketleriyle bağlı (SCL'nin MCU tarafı). 16 Aralık şema görüntüsünde (F1) ve 18 Aralık osiloskop ekran görüntülerinde görünür. 18 Aralık notundaki "kayıtlı şemada yok" ifadesi yanlıştı. Ada 18 Aralık'ta ayrıca geçici bir ikinci debugger ekleyip bir sayfa yazmasını yakaladı, sonra Ctrl+Z ile geri aldı ve **kaydetmedi**. Ayrıntılar `CHANGES.md`'de.
 
-## F3 ekran görüntüsü (flyback diyotu var / yok): kaydetmeden
+## F3 (flyback diyotu var / yok): alındı, 20 Aralık
 
-1. Projeyi aç. Otomatik kaydı geri yüklemeyi sorarsa **Hayır**.
-2. ▶ Play. Osiloskop penceresi açılmazsa: Debug → Digital Oscilloscope.
-3. Osiloskopta Channel A ve B **DC** konumunda olsun; Horizontal düğmesiyle zaman tabanını, rölenin kapanma anı ekranda görünecek şekilde ayarla.
-4. Klavyeden `1234#` gir (ya da EXIT butonuna bas). Röle çeker. ~5 s sonra bırakır. B kanalında (`COIL_LOW`) kapanma anını yakala → **Win+Shift+S** ile "diyotlu" görüntüyü al.
-5. ■ Stop. Şemada D1'e (`1N4007`) sağ tıkla → **Delete Object**.
-6. ▶ Play, 4. adımı tekrarla. Bu sefer kapanma anında `COIL_LOW` üzerinde büyük bir sivri darbe görünür → "diyotsuz" görüntüyü al.
-7. ■ Stop. **Ctrl+Z** ile D1'i geri getir ve şemada yerinde olduğunu gözle kontrol et.
-8. Proteus'u kapatırken kaydetmeyi sorarsa **Hayır** (No). Sonra `git status` ile `.pdsprj` dosyasının değişmediğini kontrol et.
+Proteus'un `RELAY` modelinde bobin direnci (240 Ω) var ama endüktans yok. Bu yüzden teslim edilen şemada D1'i silmek hiçbir sıçrama göstermez. F3, şemanın bir **kopyasında**, röle bobinine seri **100 mH** eklenerek alındı (varsayılan değer). Teslim edilen `.pdsprj` değişmedi; dosya öncesi ve sonrası kontrol edildi.
+
+- Diyotlu: `COIL_LOW` +5 V'un bir diyot düşümü üstünde kalıyor.
+- Diyotsuz: `COIL_LOW` 350 V'u aşıyor ve ekrandan taşıyor (ideal simülasyon; gerçek BC547 45 V'ta bozulurdu).
+- Görseller: `docs/figures/student1/F3_*.jpg`. Canlı demoda bu sıçrama orijinal şemada görünmez.
 
 > **Not (18 Aralık, Ada):** Proteus bir otomatik kayıt klasörü (`Project Backups/`) oluşturabilir; `.gitignore`'a eklendi, commit edilmez. Proje açılırken otomatik kaydı geri yüklemeyi sorarsa **Hayır** deyin.
 
-> **Not:** Bu README, Student 1 (Hardware & Simulation Architect) için 20 Aralık 2026'da güncellendi: eski kontrol listesindeki hatalar düzeltildi (Virtual Terminal yalnızca TX'i dinler, kesme anahtarı SCL üzerinde, COMPIM `CNCA0`), I2C Debugger satırı düzeltildi ve F3 adımları eklendi.
+> **Not:** Bu README, Student 1 (Hardware & Simulation Architect) için 20 Aralık 2026'da güncellendi: eski kontrol listesindeki hatalar düzeltildi (Virtual Terminal yalnızca TX'i dinler, kesme anahtarı SCL üzerinde, COMPIM `CNCA0`), I2C Debugger satırı düzeltildi ve F3 notu eklendi.
